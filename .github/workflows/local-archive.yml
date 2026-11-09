@@ -60,3 +60,22 @@ jobs:
           bash stop-mac.command
           bash stop-mac.command
           if node scripts/check-running.mjs; then exit 1; else test "$?" -eq 2; fi
+
+  nas:
+    name: Linux NAS container
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: local-archive
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the NAS container
+        run: bash deploy/fnos/smoke.sh
+      - name: Container logs
+        if: failure()
+        run: docker compose logs --tail=150 wx2md
+      - name: Stop test container
+        if: always()
+        run: docker compose down

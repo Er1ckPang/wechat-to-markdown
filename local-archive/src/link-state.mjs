@@ -60,7 +60,10 @@ export async function waitForReadableArticle(page, site, config, details, onStag
   let info = await evaluateStable(page, inspectArticlePage, site), announced = false;
   const deadline = Date.now() + (config.showBrowser ? 90000 : 12000);
   const verificationError = timedOut => {
-    const error = new NeedsManualError(`${details.migrations?.length ? '公众号已迁移，' : ''}${timedOut ? '微信验证未在90秒内完成。' : '目标文章需要微信访问验证。'}请点击“打开浏览器验证并继续保存”，在弹出的采集浏览器中完成验证，工具会自动继续保存。未保存验证页面。`);
+    const action = config.nasMode
+      ? '请在日常浏览器打开正文，保存单个网页后从保存记录导入。'
+      : '请点击“打开浏览器验证并继续保存”，在弹出的采集浏览器中完成验证，工具会自动继续保存。';
+    const error = new NeedsManualError(`${details.migrations?.length ? '公众号已迁移，' : ''}${timedOut ? '微信验证未在90秒内完成。' : '目标文章需要微信访问验证。'}${action}未保存验证页面。`);
     error.details = { ...details, requires_verification:true, site:'wechat' }; return error;
   };
   while (!info.ready) {
@@ -77,7 +80,8 @@ export async function waitForReadableArticle(page, site, config, details, onStag
   }
   if (!info.ready) {
     if (details.requires_verification) throw verificationError(true);
-    throw new NeedsManualError(`无法读取${site.label}的单篇文章正文。页面可能需要登录、验证或没有可识别的文章。可启用“显示采集浏览器”后重试；不保存登录或验证页面。`);
+    const action = config.nasMode ? '可在日常浏览器正常打开正文后，保存单个网页并导入。' : '可启用“显示采集浏览器”后重试。';
+    throw new NeedsManualError(`无法读取${site.label}的单篇文章正文。页面可能需要登录、验证或没有可识别的文章。${action}未保存登录或验证页面。`);
   }
   return info;
   } catch (error) {

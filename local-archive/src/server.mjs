@@ -13,22 +13,28 @@ import { screenshotViewer } from './html.mjs';
 import { validateBatch, concurrency, DEFAULT_CONCURRENCY, MAX_BATCH_SIZE } from './limits.mjs';
 import { receiveImport, removeImport } from './browser-import.mjs';
 import { FeishuReceipts } from './feishu-receipts.mjs';
+import { prepareNasSocket } from './nas.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const packageInfo = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const version = packageInfo.releaseVersion || packageInfo.version;
 const dataDir = path.join(root, 'data');
 const configFile = path.join(dataDir, 'config.json');
+const nasMode = process.env.WX2MD_NAS === '1';
+const socketPath = nasMode ? await prepareNasSocket(root) : null;
+if (nasMode) process.umask(0o077);
 await mkdir(dataDir, { recursive: true });
-const defaults = { archiveDir: path.join(root, 'archives'), screenshotScale: 3, browser: 'auto', showBrowser: false, concurrency: DEFAULT_CONCURRENCY,
+const defaults = { archiveDir: path.join(root, 'archives'), screenshotScale: 3, browser: 'auto', showBrowser: false, concurrency: nasMode ? 1 : DEFAULT_CONCURRENCY,
   feishu: { enabled: false, appId: '', appSecret: '', allowedSenders: [], replyResults: true } };
 let config;
 try { const raw = JSON.parse(await readFile(configFile, 'utf8')); config = { ...defaults, ...raw, feishu: { ...defaults.feishu, ...raw.feishu } }; }
 catch (error) { if (error.code !== 'ENOENT') throw new Error('本地设置文件损坏，请保留备份后修复 data/config.json。'); config = structuredClone(defaults); }
+if (nasMode) Object.assign(config, { archiveDir: defaults.archiveDir, browser: 'chromium', showBrowser: false, nasMode });
+else delete config.nasMode;
 const store = new Store(path.join(dataDir, 'jobs.sqlite'));
 const port = Number(process.env.WX2MD_PORT || 17880);
 const origin = `http://127.0.0.1:${port}`;
-const receipts = new FeishuReceipts(store, () => config, {recordsUrl:origin+'/records.html'});
+const receipts = new FeishuReceipts(store, () => config, {recordsUrl: nasMode ? '' : origin+'/records.html'});
 const worker = new Worker(store, () => config, {onSettled:()=>receipts.kick()});
 const receiver = new FeishuReceiver(store, () => worker.kick(), () => config, {onQueued:()=>receipts.kick()});
 function feishuStatus() { return {...receiver.status(),receipts:receipts.status()}; }
@@ -69,10 +75,10 @@ const server = http.createServer(async (req, res) => {
     if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: '不接受跨站访问。' });
     const url = new URL(req.url, origin);
     const pathname = url.pathname;
-    if (req.method === 'GET' && pathname === '/health') return json(res, 200, { app: 'wx2md-local', version, root });
+    if (req.method === 'GET' && pathname === '/health') return json(res, 200, { app: 'wx2md-local', version, root, ...(nasMode ? { nasMode } : {}) });
     if (req.method === 'GET' && pathname === '/api/session') return json(res, 200, { token });
     if (pathname.startsWith('/api/') && !authorized(req)) return json(res, 403, { error: '页面连接已过期，请刷新。' });
-    if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
+    if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
     if (req.method === 'GET' && pathname === '/api/jobs') return json(res, 200, store.records(Object.fromEntries(url.searchParams)));
     const jobDetail = /^\/api\/jobs\/([a-f0-9-]+)$/.exec(pathname);
     if (req.method === 'GET' && jobDetail) {
@@ -104,9 +110,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/config') {
       const input = await body(req);
       const next = structuredClone(config);
-      if (typeof input.archiveDir === 'string' && input.archiveDir.trim()) next.archiveDir = path.resolve(input.archiveDir.trim());
+      if (!nasMode && typeof input.archiveDir === 'string' && input.archiveDir.trim()) next.archiveDir = path.resolve(input.archiveDir.trim());
       if (input.screenshotScale !== undefined) { const scale = Number(input.screenshotScale); if (![1, 2, 3, 4].includes(scale)) throw new Error('请选择 1 至 4 倍截图清晰度。'); next.screenshotScale = scale; }
-      if (input.showBrowser !== undefined) next.showBrowser = !!input.showBrowser;
+      if (!nasMode && input.showBrowser !== undefined) next.showBrowser = !!input.showBrowser;
       if (input.concurrency !== undefined) next.concurrency = concurrency(input.concurrency);
       if (input.feishu) {
         next.feishu.enabled = !!input.feishu.enabled;
@@ -130,13 +136,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/feishu/receipts/retry') {receipts.retry();return json(res,200,receipts.status());}
     const jobAction = /^\/api\/jobs\/([a-f0-9-]+)\/(retry|verify|folder)$/.exec(pathname);
     if (req.method === 'POST' && jobAction) {
+      if (nasMode && jobAction[2] === 'verify') return json(res, 409, { error: '请在日常浏览器打开正文，保存单个网页后从保存记录导入。' });
+      if (nasMode && jobAction[2] === 'folder') return json(res, 409, { error: '请在飞牛文件管理中查看部署目录下的 archives/。' });
       const job = store.get(jobAction[1]); if (!job) throw new Error('任务不存在。');
       if (['retry','verify'].includes(jobAction[2])) { const result = store.retry(job.id, { verification:jobAction[2] === 'verify' }); worker.kick(); return json(res, 202, result); }
       if (!job.output_dir) throw new Error('任务尚未生成文件。');
       openFolder(job.output_dir); return json(res, 200, { ok: true });
     }
-    if (req.method === 'POST' && pathname === '/api/open-archive') { await mkdir(config.archiveDir, { recursive: true }); openFolder(config.archiveDir); return json(res, 200, { ok: true }); }
+    if (req.method === 'POST' && pathname === '/api/open-archive') {
+      if (nasMode) return json(res, 409, { error: '请在飞牛文件管理中查看部署目录下的 archives/。' });
+      await mkdir(config.archiveDir, { recursive: true }); openFolder(config.archiveDir); return json(res, 200, { ok: true });
+    }
     if (req.method === 'POST' && pathname === '/api/stop') {
+      if (nasMode) return json(res, 409, { error: '请通过飞牛 Docker 项目停止容器。' });
       if (worker.busy) return json(res, 409, { error: '正在保存文章，请等待完成后再停止。' });
       json(res, 200, { ok: true }); setTimeout(shutdown, 250); return;
     }
@@ -161,7 +173,7 @@ const server = http.createServer(async (req, res) => {
       if (!namedOutput && !localImage && !(legacyOutput && /^(?:article\.md|markdown\.html|original(?:-singlefile)?\.html|images\.html|screenshots\.html|original(?:-\d{3})?\.png|metadata\.json|images\/\d+\.(?:png|jpg|webp|gif|svg|avif|bmp))$/.test(relative))) return json(res, 404, { error: '文件不存在。' });
       return await serveFile(res, path.join(job.output_dir, relative), true);
     }
-    if (req.method === 'GET' && ['/', '/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html'].includes(pathname)) {
+    if (req.method === 'GET' && ['/', '/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html', '/fnos-guide.html'].includes(pathname)) {
       return await serveFile(res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
     }
     return json(res, 404, { error: '地址不存在。' });
@@ -178,8 +190,10 @@ function shutdown() {
   setTimeout(() => process.exit(0), 5000).unref();
 }
 server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? '端口已被占用；如果工具已启动，请直接打开本地页面。' : error.message); process.exit(1); });
-server.listen(port, '127.0.0.1', () => {
-  console.log(`在线文章本地保存已启动：${origin}`);
+function started() {
+  console.log(nasMode ? `NAS 归档服务 v${version} 已启动 · 管理套接字 ${socketPath}` : `在线文章本地保存已启动：${origin}`);
   worker.start(); receiver.start();receipts.start();
-});
+}
+if (socketPath) server.listen(socketPath, started);
+else server.listen(port, '127.0.0.1', started);
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);

@@ -1,8 +1,8 @@
-# WeChat to Markdown — Windows / Mac 多网站本地归档版 v1.4.0.p
+# WeChat to Markdown — Windows / Mac / 飞牛 NAS 归档版 v1.5.0.p
 
 当前版本基于 v1.3.0.p 新增飞书真实保存结果回执：保存结束后核验实际文件，回复原消息，区分完整保存、部分保存、失效、人工确认、失败和文件核验未通过。多链接逐篇汇总，发送失败独立重试，重启继续未送达分段。沿用最多100篇、可调并发、迁移识别、普通浏览器导入和独立记录页。格式保持 MD＋本地原图、内嵌 HTML、手机与电脑两张无损长图，以及 metadata；Windows 与 Mac 入口继续可用。
 
-特性分支：`feat/feishu-save-receipts`，基于 `feat/link-health-batch-parallel` 的 v1.3.0.p / `564a6f94c646f3c1557c1db7c6969827d8caf86a`。历史基线 tag：`v1.0.0.p`。当前软件版本：`v1.4.0.p`，日期：2026-10-11。
+飞牛 NAS 特性分支 `feat/fnos-nas` 基于 v1.4.0.p / `a920380`。当前版本 v1.5.0.p，日期 2026-11-09。飞牛上的部署、飞书切换和数据备份见 [NAS 使用指南](local-archive/FNOS_GUIDE.md)。
 
 本仓库同时保留上游 Community v0.3.0 扩展源码，以及独立的 [local-archive/ 本地工具](local-archive/)。
 原扩展介绍保存在 [docs/upstream-README.md](docs/upstream-README.md)；本地工具与商店产品不是同一安装包。
@@ -66,7 +66,7 @@ local-archive/archives/
 
 安装 Node.js 22.13+（推荐 24 LTS）和 Edge 或 Chrome，进入 `local-archive/`，双击 **启动工具.cmd**。首次需安装依赖，浏览器地址为 <http://127.0.0.1:17880/>。
 
-本机整理后入口为 `outputs/wx2md-local-v1.4.0.p/local-archive/启动工具.cmd`。关闭网页不会停止后台；停止按钮位于“保存设置”。页面底部和 `/health` 显示实际运行版本与目录。
+Windows 入口为对应版本目录内的 `local-archive/启动工具.cmd`。关闭网页不会停止后台；停止按钮位于“保存设置”。页面底部和 `/health` 显示实际运行版本与目录。
 
 源码安装与开发：
 
@@ -94,6 +94,8 @@ bash start-mac.command
 原生自动测试覆盖 Windows、Apple Silicon Mac 和 Intel Mac，状态见 [GitHub Actions](https://github.com/Er1ckPang/wechat-to-markdown/actions/workflows/local-archive.yml)。具体用户设备和飞书账号仍需现场验收。
 
 ## 飞书接入
+
+部署到飞牛时请先按 [NAS 指南](local-archive/FNOS_GUIDE.md) 启动容器，再切换飞书连接。同一个自建应用在电脑和 NAS 之间只启用一份接收服务。
 
 创建企业自建应用并启用机器人；在本地页面填写 App ID / App Secret，订阅长连接事件 `im.message.receive_v1`，申请 `im:message.p2p_msg:readonly` 和 **`im:message:send_as_bot`**，发布并把可用范围设为自己。已有应用新增发消息权限后须发布新版本。给机器人单聊发送文章链接，保存结束后回复原消息，包含每篇结果、原因、输出和本地目录；多篇较长时分段。
 
@@ -125,9 +127,9 @@ bash start-mac.command
 
 ## 版本、数据和历史档案
 
-当前界面版本使用 `1.4.0.p`；npm 要求合法 SemVer，所以 `local-archive/package.json` 的 `version` 是 `1.4.0-p`，`releaseVersion` 是 `1.4.0.p`。原基线 tag `v1.0.0.p` 保留当时的源码。健康接口、启动器和新归档的元信息读取显示版本。
+当前界面版本使用 `1.5.0.p`。npm 的 `version` 为 `1.5.0-p`，健康接口、启动器和新归档的元信息使用 `releaseVersion`。原基线 tag `v1.0.0.p` 保留当时的源码。
 
-本机当前开发和运行使用这一套工作目录。旧开发过程、原始研究和测试产物在工作区 `history/` 中以 ZIP 保留；旧版源码 ZIP 也在其中。文章与最新配置、任务库迁入当前 `local-archive/`，任务中的旧路径已修正。旧文章的生成版本和内容不会伪造为新版本。本次 v1.3.0.p 旧目录删除被自动审批拦截，已完整压缩备份，但旧目录暂时保留；请使用 v1.4.0.p 的启动入口。
+v1.5.0.p 开发目录与 v1.4.0.p 电脑运行目录独立。飞牛首次部署创建新任务库，旧电脑归档可以作为历史文件单独复制。旧开发过程、原始研究和测试产物在工作区 `history/` 中归档。
 
 Git 只保存源码、文档、测试和公开依赖源码。`data/`、`archives/`、`logs/`、数据库、凭据、真实文章和私人历史 ZIP 不进入仓库。私有历史包含旧配置及文章，只在本机保存。
 
@@ -139,7 +141,7 @@ Windows 手动归档已实测；新增 Mac 安装、启动与原生自动测试�
 
 仓库根目录的上游测试共 45 项通过，扩展构建通过。`vitest.config.ts` 限定上游测试目录，避免把本地工具的 Node.js 测试误当成 Vitest 测试。此前迁移复核了 8 条任务、9 个文章目录、238 个文件，以及 8 份 MD 和 171 个图片引用；原基线清单见 [development/release-manifest.json](development/release-manifest.json)。
 
-本次 Windows 完整 **45 项本地回归**通过，包含原有35项和新增10项飞书回执测试。新增覆盖官方 SDK 回复请求契约、真实浏览器导入到后台归档再回执、成功与部分／失败混合结果、文件删除及同大小篡改、重复消息、共享任务、100篇分段、权限失败、重启补发和允许名单。飞书测试使用模拟接口，没有给真实账号发送测试消息。测试文章均自行编写，100篇调度验证不等于100篇真实网站成功保存。原生 Windows、Apple Silicon 和 Intel Mac 每个平台完整45项及构建通过；结果见版本清单。
+v1.4.0.p 在原生 Windows、Apple Silicon 和 Intel Mac 各通过 45 项本地回归和构建。回执测试使用模拟飞书接口，覆盖真实浏览器导入、文件核验、重复消息、100 篇分段和重启补发。NAS 版另提供 Linux 容器冒烟测试，部署后按指南检查实际飞书投递和文件结果。
 
 用户提供的 Attention 示例真实保存通过，14 张图断网显示，两种长图完整覆盖。新增推理优化示例已修复3张GIF导致的接缝失败，28张图断网显示，手机1296×64710、电脑2154×52617，接缝差异均为0。迁移示例已找到微信提供的新链接，但该链接在当前网络进入微信验证页，因此不能宣称无需验证保存成功。v1.2.0.p 已完成博客园和 MDN 实测，知乎／CSDN 当时返回 403。原生跨平台结果见 [本次版本清单](development/releases/v1.4.0.p.json)，故障分析和恢复记录在本机 `local-archive/logs/failure-analysis/`。
 

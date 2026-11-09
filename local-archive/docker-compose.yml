@@ -1,0 +1,41 @@
+name: wx2md-nas
+services:
+  wx2md:
+    image: wx2md-local:1.5.0-p
+    build:
+      context: .
+      dockerfile: deploy/fnos/Dockerfile
+    user: "${WX2MD_UID:?Set the NAS user UID in .env}:${WX2MD_GID:?Set the NAS user GID in .env}"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 20s
+    shm_size: 512m
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - seccomp=deploy/fnos/seccomp.json
+    volumes:
+      - type: bind
+        source: ./data
+        target: /app/data
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./archives
+        target: /app/archives
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./logs
+        target: /app/logs
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

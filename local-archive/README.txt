@@ -1,4 +1,7 @@
-在线文章本地保存 / wx2md Local 1.4.0.p · 2026-10-11
+在线文章本地保存 / wx2md Local 1.5.0.p · 2026-11-09
+
+飞牛 NAS 使用 Docker Compose。部署、切换飞书与备份步骤见 FNOS_GUIDE.md，
+或用浏览器打开 public/fnos-guide.html。
 
 当前电脑：双击本目录“启动工具.cmd”，访问 http://127.0.0.1:17880。
 完整手动使用、文件说明、飞书配置和升级步骤见 public/guide.html。
@@ -35,7 +38,7 @@ Mac：支持 macOS 14+ 的 Apple Silicon 与 Intel 64 位。
 检查用 doctor-mac.command，停止用 stop-mac.command。详细步骤见 MAC_GUIDE.md 或 public/mac-guide.html。
 原生自动测试以 GitHub Actions 的结果为准；用户 Mac 的网络与账号权限需实机验收。微信个人聊天监听未启用。
 
-版本与切换：
+v1.4.0.p 历史切换记录：
   更新前服务为 1.3.0.p，本次切换后为 1.4.0.p，使用独立版本目录。
   历史开发目录压缩归档，文章与设置迁入当前版本；本机已经停旧版后复制设置和任务库。
   旧记录的归档路径已迁移到当前版本，新文章默认写入本目录 archives/。

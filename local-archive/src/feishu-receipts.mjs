@@ -60,7 +60,8 @@ export function buildReceiptParts(jobs, rejection='', maxBytes=12000, recordsUrl
   if (rejection) return ['文章未入队\n'+text(rejection,700)];
   const counts=Object.fromEntries(Object.keys(labels).map(state=>[state,jobs.filter(job=>job.resultStatus===state).length]));
   const summary=Object.entries(counts).filter(([,n])=>n).map(([state,n])=>`${labels[state]} ${n} 篇`).join('；');
-  const header=`文章保存结果：共 ${jobs.length} 篇\n${summary}\n核验时间：${new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}\n文件保存在运行工具的电脑。\n本机记录：${recordsUrl}`;
+  const storage = recordsUrl ? `文件保存在运行工具的电脑。\n本机记录：${recordsUrl}` : '文件保存在 NAS 部署目录下的 archives/。';
+  const header=`文章保存结果：共 ${jobs.length} 篇\n${summary}\n核验时间：${new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})}\n${storage}`;
   const blocks=jobs.map((job,index)=>{
     const lines=[`${index+1}. 【${labels[job.resultStatus] || '结果未确认'}】${text(job.title || job.metadata?.title || job.url,120)}`,`来源：${receiptUrl(job.url)}`];
     if (job.metadata?.migrations?.length) lines.push(`迁移后：${receiptUrl(job.metadata.resolved_url)}`);

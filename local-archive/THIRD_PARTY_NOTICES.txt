@@ -40,5 +40,10 @@ All source files needed to build this version are included in this directory.
    Their original licenses and dependency licenses are included in their
    respective node_modules packages when dependencies are installed.
 
+7. Playwright Docker seccomp profile
+   https://github.com/microsoft/playwright/blob/v1.63.0/utils/docker/seccomp_profile.json
+   Unmodified profile in deploy/fnos/seccomp.json. Apache-2.0 license:
+   deploy/fnos/PLAYWRIGHT-LICENSE.txt.
+
 Archived articles remain the work of their original authors. The software
 license applies to this tool, not to the content of saved articles.

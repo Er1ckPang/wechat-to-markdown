@@ -36,7 +36,7 @@ export class Worker {
       if (!job) continue;
       this.active.set(job.id, job); this.hostReady.set(host, this.now() + this.startGap);
       const config = structuredClone(this.getConfig());
-      if (job.metadata?.verification_requested) config.showBrowser = true;
+      if (job.metadata?.verification_requested && !config.nasMode) config.showBrowser = true;
       this.process(job, config, host);
     }
     if (this.active.size < limit && earliest < Infinity) this.wakeTimer = setTimeout(() => this.kick(), Math.max(1, earliest - this.now()));

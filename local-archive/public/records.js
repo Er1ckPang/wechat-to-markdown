@@ -31,7 +31,7 @@ async function refresh() {
     $('result-summary').textContent=`匹配 ${records.matched} 条 · 本页 ${records.jobs.length} 条`;
     $('query-note').textContent=records.capped?`筛选匹配超过 ${records.maxRecords} 条，当前排序可查看前 ${records.maxRecords} 条。请缩小时间或其他筛选条件查看更多；数据库中的记录不会删除。`:'筛选在完整数据库中执行。每页只加载当前记录，最多可查看 10000 条匹配结果。';
     const key=JSON.stringify(records.jobs);
-    if(lastJobs!==key){lastJobs=key;renderJobs(records.jobs,{container:$('jobs'),count:$('job-count'),empty:'没有符合条件的保存记录。可以清空或调整筛选条件。',api,refresh,onError:toast});}
+    if(lastJobs!==key){lastJobs=key;renderJobs(records.jobs,{container:$('jobs'),count:$('job-count'),empty:'没有符合条件的保存记录。可以清空或调整筛选条件。',nasMode:status.nasMode,api,refresh,onError:toast});}
     $('page-label').textContent=`第 ${records.page} / ${records.pages} 页`; $('prev').disabled=records.page<=1; $('next').disabled=records.page>=records.pages;
     $('jump-page').max=records.pages; $('jump-page').value=records.page; $('records-error').hidden=true;
   } catch(error) {if(error.name!=='AbortError' && current===sequence){$('records-error').hidden=false;$('records-error').textContent=error.message;$('service-text').textContent='查询未完成，请检查筛选条件或确认本地工具仍在运行。';}}

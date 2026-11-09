@@ -106,7 +106,8 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       resolved_url: migrations.at(-1)?.to || (initialState?.state === 'verification' ? sourceUrl : page.url()), migrations,
       ...(initialState?.state === 'verification' ? {requires_verification:true} : {}) };
     if (response && response.status() >= 400 && !config.showBrowser) {
-      throw new NeedsManualError(`${site.label}返回 HTTP ${response.status()}，未保存错误页面。请确认文章可访问，或启用“显示采集浏览器”后重试。`);
+      const action = config.nasMode ? '可在日常浏览器正常打开正文后，保存单个网页并导入。' : '请确认文章可访问，或启用“显示采集浏览器”后重试。';
+      throw new NeedsManualError(`${site.label}返回 HTTP ${response.status()}，未保存错误页面。${action}`);
     }
     if (!fixtureOrigin && site.platform === 'web') {
       try {
@@ -127,7 +128,9 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       }
       catch { throw new NeedsManualError('文章跳转到验证或登录页面，请人工确认后重试。'); }
     }
-    if (info.restricted) throw new NeedsManualError('页面有登录或付费正文限制。请先通过网站正常登录或授权，再在显示采集浏览器的模式下重试。');
+    if (info.restricted) throw new NeedsManualError(config.nasMode
+      ? '页面有登录或付费正文限制。请先通过网站正常登录或授权，再将可见正文保存为单个网页并导入。'
+      : '页面有登录或付费正文限制。请先通过网站正常登录或授权，再在显示采集浏览器的模式下重试。');
     if (info.collapsed) warnings.push('页面正文有折叠提示；请对照原文确认完整性。');
     if (info.interactive) warnings.push('文章包含视频、音频或交互组件；保存的是可见静态内容。');
     await page.evaluate(prepareArticlePage, { site, info });

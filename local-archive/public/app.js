@@ -11,7 +11,7 @@ async function api(url, data) {
 function element(tag, text, className) { const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e; }
 function renderJobs(jobs) {
   if (lastJobs === JSON.stringify(jobs)) return; lastJobs = JSON.stringify(jobs);
-  renderRecordJobs(jobs, { container:$('jobs'), count:$('job-count'), empty:'当前没有正在保存或等待中的任务。', api, refresh, onError:text=>toast(text,true) });
+  renderRecordJobs(jobs, { container:$('jobs'), count:$('job-count'), empty:'当前没有正在保存或等待中的任务。', nasMode:latest.nasMode, api, refresh, onError:text=>toast(text,true) });
 }
 async function refresh() {
   if (refreshing) return; refreshing = true;
@@ -23,6 +23,9 @@ async function refresh() {
     $('feishu-summary').textContent = feishuNames[latest.feishu.state] || latest.feishu.state;
     $('feishu-state').textContent = feishuNames[latest.feishu.state] || latest.feishu.state;
       const receipt = latest.feishu.receipts;
+      $('receipt-storage').textContent = latest.nasMode
+        ? '回执提供结果和目录。请在飞牛文件管理中查看部署目录下的 archives/。'
+        : '回执说明保存结果和本地目录。文件保存在运行工具的电脑，本机记录链接需在该电脑打开。';
       $('receipt-detail').className = 'connection-detail' + (receipt?.lastError ? ' error' : '');
       $('receipt-detail').textContent = receipt ? `${receipt.enabled ? '保存结果回执已开启' : '保存结果回执已关闭'} · ${receipt.waiting} 条等待保存结束 · ${receipt.pending + receipt.sending} 条待送达 · ${receipt.sent} 条已送达${receipt.lastError ? '。' + receipt.lastError : ''}` : '';
       $('retry-receipts').disabled = !receipt?.enabled || !(receipt.pending || receipt.sending);
@@ -35,6 +38,13 @@ async function refresh() {
     $('connection-detail').textContent = latest.feishu.error || (latest.feishu.lastEvent ? `${new Date(latest.feishu.lastEvent.at).toLocaleTimeString('zh-CN')} · ${latest.feishu.lastEvent.result}${latest.feishu.lastEvent.senderId ? ' · 发送人 ' + latest.feishu.lastEvent.senderId : ''}` : '接通后，这里会显示最后一条消息的接收情况。');
     $('secret-note').textContent = latest.config.feishu.hasSecret ? '凭据已在本机保存；留空会保留当前 Secret。' : '';
     if (!initialized) {
+      if (latest.nasMode) {
+        $('open-root').hidden = true;
+        $('show-browser').closest('label').hidden = true;
+        $('stop').hidden = true;
+        $('archive-dir').readOnly = true;
+        $('nas-settings-note').hidden = false;
+      }
       $('archive-dir').value = latest.config.archiveDir; $('screenshot-scale').value = latest.config.screenshotScale || 3; $('show-browser').checked = latest.config.showBrowser;
       $('concurrency').value = latest.config.concurrency;
       $('app-id').value = latest.config.feishu.appId; $('feishu-enabled').checked = latest.config.feishu.enabled; $('allowed-senders').value = latest.config.feishu.allowedSenders.join(', ');
