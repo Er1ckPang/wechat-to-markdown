@@ -250,7 +250,7 @@ def client_packages(app, work, out):
             or name in extra
             or (
                 name.startswith("node_modules/")
-                and name.split("/")[1] in ("yazl", "yauzl", "pend", "buffer-crc32")
+                and name.split("/")[1] in ("jsqr", "yazl", "yauzl", "pend", "buffer-crc32")
             )
         ):
             transfer_file(file, payload / name)
@@ -282,7 +282,7 @@ def client_packages(app, work, out):
     }
     manifest = {
         "version": VERSION,
-        "from": ["1.4.0-p", "1.5.0-p", "1.5.1-p"],
+        "from": ["1.4.0-p", "1.5.0-p", "1.5.1-p", "1.6.0-p"],
         "playwright": BROWSER,
         "files": files,
     }

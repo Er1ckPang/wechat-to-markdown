@@ -1,3 +1,4 @@
+import { describeAssets } from './assets.mjs';
 import { siteNames } from './urls.mjs';
 export const MAX_RECORDS = 10000;
 export const STATUS_NAMES = { draft:'未启动归档', pending:'排队中', processing:'正在保存', completed:'已归档', partial:'已归档 · 有提示', invalid:'链接已失效', failed:'保存失败', needs_manual:'需要人工确认' };
@@ -24,6 +25,8 @@ export function compactJob(job) {
   for (const key of ['formats','site','site_name','account','author','tool_version','format_version','file_names','migrations','resolved_url','warnings','requires_verification','browser_import','markdown_viewer','image_gallery','html_files','screenshot_viewer','screenshots']) {
     if (job.metadata[key] !== undefined) metadata[key] = job.metadata[key];
   }
+  metadata.assets = describeAssets(job.metadata);
+  if (Array.isArray(job.metadata.qr_links)) metadata.qr_links = job.metadata.qr_links.slice(0,48);
   return { ...job, metadata };
 }
 export function queryRecords(store, input = {}, allIds = false) {

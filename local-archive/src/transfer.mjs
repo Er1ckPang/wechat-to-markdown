@@ -60,6 +60,10 @@ function cleanMeta(m) {
   for (const k of [
     'tool',
     'tool_version',
+    'qr_links',
+    'recovered_images',
+    'media',
+    'repair',
     'title',
     'account',
     'author',
@@ -115,6 +119,7 @@ function selectedMeta(row, chosen, files) {
     if (names[k]) profiles[k] = { ...m.screenshot_profiles?.[k], file: names[k] };
   if (!names.html) {
     delete m.offline_check;
+    delete m.media;
     delete m.html_images;
   }
   if (!names.markdown) delete m.markdown_images;

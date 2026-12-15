@@ -11,7 +11,7 @@ export function publicWebUrl(input) {
       || isIP(hostname) || !hostname.includes('.') || /(?:^|\.)(?:localhost|local|internal|lan|test|invalid)$/.test(hostname)) {
     throw new Error('仅支持公网网站的标准 http 或 https 链接。');
   }
-  url.hash = '';
+  if (!/^#!?\//.test(url.hash)) url.hash = '';
   return url;
 }
 
@@ -51,7 +51,7 @@ export function articleUrl(input) {
   if (url.hostname === 'm.blog.csdn.net') url.hostname = 'blog.csdn.net';
   if (url.hostname === 'cnblogs.com') url.hostname = 'www.cnblogs.com';
   url.port = '';
-  url.hash = '';
+  if (site.platform !== 'web') url.hash = '';
   return url.href;
 }
 
@@ -90,7 +90,7 @@ export function resourceAllowed(input, fixtureOrigin, platform = 'wechat') {
   if (fixtureOrigin && url.origin === fixtureOrigin) return true;
   if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) return false;
   if (platform !== 'wechat') { try { publicWebUrl(url.href); return true; } catch { return false; } }
-  return ['weixin.qq.com', 'wx.qq.com', 'qpic.cn', 'qlogo.cn', 'gtimg.com', 'captcha.qq.com']
+  return ['weixin.qq.com', 'wx.qq.com', 'qpic.cn', 'qlogo.cn', 'gtimg.com', 'captcha.qq.com', 'video.qq.com', 'video.tc.qq.com', 'videocdn.qq.com']
     .some(domain => url.hostname === domain || url.hostname.endsWith('.' + domain));
 }
 

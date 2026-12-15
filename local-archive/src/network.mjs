@@ -14,17 +14,32 @@ export function publicAddress(address) {
   return isIP(value) === 6 && /^[23][0-9a-f]{3}:/.test(value) && !/^2001:(?:db8|0):/.test(value);
 }
 
-export function createResourcePolicy(platform, { fixtureOrigin, resolve = lookup } = {}) {
+// A transient resolver error must not poison the remaining article. Only share
+// pending requests and definitive decisions (including mixed private answers).
+export function createResourcePolicy(platform, { fixtureOrigin, resolve = lookup, delay = 200, timeout = 5000 } = {}) {
   const hosts = new Map();
   return async input => {
     if (!resourceAllowed(input, fixtureOrigin, platform)) return false;
     const url = new URL(input);
     if (['data:', 'blob:', 'about:'].includes(url.protocol) || (fixtureOrigin && url.origin === fixtureOrigin)) return true;
     if (!hosts.has(url.hostname)) {
-      hosts.set(url.hostname, Promise.race([
-        resolve(url.hostname, { all: true, verbatim: true }).then(addresses => addresses.length > 0 && addresses.every(a => publicAddress(a.address))),
-        new Promise(resolveTimeout => { const timer = setTimeout(() => resolveTimeout(false), 5000); timer.unref(); })
-      ]).catch(() => false));
+      const check = async () => {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt) await new Promise(done => setTimeout(done, delay * attempt));
+          let timer;
+          try {
+            const addresses = await Promise.race([
+              resolve(url.hostname, { all: true, verbatim: true }),
+              new Promise(done => { timer = setTimeout(() => done([]), timeout); })
+            ]);
+            if (addresses.length) return addresses.every(a => publicAddress(a.address));
+          } catch { /* Temporary DNS failure. */ }
+          finally { clearTimeout(timer); }
+        }
+        hosts.delete(url.hostname);
+        return false;
+      };
+      hosts.set(url.hostname, check());
     }
     return hosts.get(url.hostname);
   };

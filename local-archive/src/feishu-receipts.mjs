@@ -3,6 +3,7 @@ import { stat, readFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { describeAssets } from './assets.mjs';
 import { terminalStates } from './receipt-store.mjs';
 
 const quietLogger = {trace(){},debug(){},info(){},warn(){},error(){}};
@@ -58,6 +59,8 @@ export async function inspectReceiptJob(job) {
       if (!result.warnings.length) result.warnings.push('存在未保存的图片或页面资源，请查看本机 metadata。');
     }
     if (result.warnings.length) result.resultStatus='partial';
+    result.assets=describeAssets(m);
+    result.recovered=!!m.recovered_images;
     result.imageCount=m.image_files?.length || 0;
   } catch(error) {result.resultStatus='unverified';result.reason=text(error.code==='ENOENT'?'本地文件已被移动或删除，请在本机重新保存。':error.message);result.formats=[];}
   return result;
@@ -73,7 +76,8 @@ export function buildReceiptParts(jobs, rejection='', maxBytes=12000, recordsUrl
     const lines=[`${index+1}. 【${labels[job.resultStatus] || '结果未确认'}】${text(job.title || job.metadata?.title || job.url,120)}`,`来源：${receiptUrl(job.url)}`];
     if (job.metadata?.migrations?.length) lines.push(`迁移后：${receiptUrl(job.metadata.resolved_url)}`);
     if (job.reused) lines.push('复用已有任务／归档，已核对本次实际结果。');
-    if (job.formats?.length) lines.push(`输出：${job.formats.join('、')}；本地原图 ${job.imageCount} 张`,`目录：${text(job.output_dir,400)}`);
+    if (job.formats?.length) lines.push(`输出：${job.formats.join('、')}；${job.recovered?'本地图片':'本地原图'} ${job.imageCount} 张`,`目录：${text(job.output_dir,400)}`);
+    if (job.assets?.length) lines.push(job.assets.map(item=>text(item,120)).join(' ｜ '));
     if (job.reason) lines.push(`原因：${text(job.reason,500)}`);
     job.warnings?.slice(0,4).forEach(w=>lines.push('提示：'+text(w)));
     if (job.warnings?.length>4) lines.push(`另有 ${job.warnings.length-4} 条提示，请在本机查看。`);

@@ -16,3 +16,11 @@ dialog h2,#details,#progress,.tool-main p{overflow-wrap:anywhere}dialog::backdro
 .filter-actions{flex-wrap:wrap;align-items:center}#details a{display:block;padding:10px;background:#edf5ee;border-radius:6px}
 @media(max-width:720px){.input-footer{flex-wrap:wrap}.header-actions{gap:8px 12px}.tool-main .form-grid{grid-template-columns:minmax(0,1fr)}}
 [hidden]{display:none!important}
+
+.job .asset-summary{margin:8px 0;color:#28604a;font-size:13px;line-height:1.75}
+.job .qr-list{margin:12px 0;padding:10px 14px;background:#f4f7f2;border-radius:8px}
+.qr-list summary{cursor:pointer;color:#28604a}
+.qr-list label{display:grid;grid-template-columns:18px 54px 1fr;align-items:start;gap:8px;margin:10px 0;font-size:13px}
+.qr-list input[type=checkbox]{width:16px;height:16px;accent-color:#28604a}
+.qr-list a{overflow-wrap:anywhere}
+.qr-list button{margin:6px 0}

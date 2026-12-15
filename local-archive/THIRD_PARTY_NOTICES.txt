@@ -49,3 +49,6 @@ Archived articles remain the work of their original authors. The software
 license applies to this tool, not to the content of saved articles.
 
 ZIP import / export (MIT, see licenses/): yauzl 3.4.0, yazl 3.3.1, pend 1.2.0, buffer-crc32 1.0.0.
+
+jsQR 1.4.0 · Copyright Cozmo and contributors · https://github.com/cozmo/jsQR
+Apache License 2.0 · licenses/jsqr-LICENSE.txt

@@ -5,7 +5,7 @@ export function linkLocalImages({ html, mapping, embedded = false }) {
   doc.querySelectorAll('meta[http-equiv="content-security-policy" i]').forEach(node => node.remove());
   const policy = doc.createElement('meta');
   policy.httpEquiv = 'Content-Security-Policy';
-  policy.content = "default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline' data:; font-src data:;";
+  policy.content = "default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline' data:; font-src data:; media-src data:;";
   doc.head.append(policy);
   let linked = 0;
   const originals = new Map();
@@ -14,6 +14,7 @@ export function linkLocalImages({ html, mapping, embedded = false }) {
     const source = candidates.find(value => value && mapping[value]);
     if (!source) return;
     const localPath = mapping[source];
+    if (/^https?:\/\//i.test(source)) image.dataset.wx2mdSource = source;
     image.setAttribute('src', localPath);
     image.removeAttribute('srcset'); image.removeAttribute('data-src'); image.removeAttribute('loading');
     if (embedded && !originals.has(source)) originals.set(source, { key: String(originals.size + 1).padStart(3, '0'), src: localPath });

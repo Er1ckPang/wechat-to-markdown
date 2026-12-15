@@ -1,3 +1,5 @@
+import { inspectAssets } from './assets.mjs';
+import { collectMedia, embedMedia, verifyMedia } from './media.mjs';
 import { formats, profiles } from './formats.mjs';
 import { launchBrowser } from './browser.mjs';
 export { launchBrowser } from './browser.mjs';
@@ -83,7 +85,7 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       const type = response.headers()['content-type'] || '';
       if (imported) return;
       if (resourceAllowed(url, fixtureOrigin, site.platform) && response.ok() && /image\/|text\/css|font\/|application\/(?:font|octet-stream)/.test(type)) {
-        cache.set(url, response.body().then(bytes => bytes.length <= 25 * 1024 * 1024 ? { bytes, type, status: response.status() } : null).catch(() => null));
+        cache.set(importedResourceKey(url), response.body().then(bytes => bytes.length <= 25 * 1024 * 1024 ? { bytes, type, status: response.status() } : null).catch(() => null));
       }
     });
     await context.route('**/*', async route => {
@@ -137,7 +139,7 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       ? '页面有登录或付费正文限制。请先通过网站正常登录或授权，再将可见正文保存为单个网页并导入。'
       : '页面有登录或付费正文限制。请先通过网站正常登录或授权，再在显示采集浏览器的模式下重试。');
     if (info.collapsed) warnings.push('页面正文有折叠提示；请对照原文确认完整性。');
-    if (info.interactive) warnings.push('文章包含视频、音频或交互组件；保存的是可见静态内容。');
+
     await page.evaluate(prepareArticlePage, { site, info });
     onStage('加载正文图片与排版');
     await loadImages(page);
@@ -161,7 +163,9 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
     const article = await page.evaluate(extractArticle, { site, info: { ...info, sourceUrl: resolvedSourceUrl } });
     article.sourceUrl = resolvedSourceUrl;
     if (!article.bodyTextLength && !article.images.length) throw new NeedsManualError('文章正文为空，请确认链接仍可访问。');
-    if (article.interactive) warnings.push('文章包含视频、音频或交互组件；保存的是可见静态内容。');
+    const players = want('html') ? await collectMedia(page) : [];
+    if ((article.interactive || info.interactive) && !players.length) warnings.push('文章包含视频、音频或交互组件；保存的是可见静态内容。');
+    let media = [], qrLinks = [], recoveredCount = 0;
     if (article.unresolvedImages.length) warnings.push(`原页面有 ${article.unresolvedImages.length} 张正文图片未成功显示，长截图可能缺图。`);
     const savedAt = new Date();
     const account = safeName(article.accountName || site.label, 35);
@@ -177,16 +181,17 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       mobile: `${titleStem}_手机.png`, desktop: `${titleStem}_电脑.png`, metadata: `${titleStem}_metadata.json` };
 
     async function getResource(input, redirects = 0) {
-      const url = new URL(input, resolvedSourceUrl).href;
-      if (!imported && !(await allowed(url))) throw new Error('资源地址不可访问或指向非公网地址。');
+      const url = importedResourceKey(new URL(input, resolvedSourceUrl).href);
       if (url.startsWith('data:')) {
         const match = /^data:([^;,]*)(;base64)?,([\s\S]*)$/.exec(url);
         if (!match) throw new Error('无效的内嵌资源。');
         return { bytes: Buffer.from(match[2] ? match[3] : decodeURIComponent(match[3]), match[2] ? 'base64' : 'utf8'), type: match[1], status: 200 };
       }
-      const cached = await cache.get(imported ? importedResourceKey(url) : url);
-      if (cached && cached.bytes.length) return cached;
+      // Cache entries came from the policy-filtered browser or an offline import.
+      const cached = await cache.get(url);
+      if (cached?.bytes.length) { failedResources.delete(url); return cached; }
       if (imported) { failedResources.add(url); throw new Error('保存的网页文件未包含这个资源。请滚动加载图片后重新保存为单文件网页。'); }
+      if (!(await allowed(url))) { failedResources.add(url); throw new Error('资源地址不可访问或指向非公网地址。'); }
       if (redirects > 4) throw new Error('资源重定向次数过多。');
       let lastError;
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -201,7 +206,7 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
           await response.dispose();
           if (bytes.length > 25 * 1024 * 1024) throw new Error('单个资源超过 25 MB。');
           const result = { bytes, type: headers['content-type'] || '', status: 200 };
-          cache.set(url, Promise.resolve(result)); return result;
+          failedResources.delete(url); cache.set(url, Promise.resolve(result)); return result;
         } catch (error) { lastError = error; if (!attempt) await sleep(500); }
       }
       failedResources.add(url); throw lastError;
@@ -210,41 +215,31 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
     if (needHtml || want('images')) onStage('读取正文原图');
     const mapping = {}; const embeddedMapping = {}; const imageFiles = [];
     const sources = needHtml || want('images') ? [...new Set(article.images.map(image => image.src))] : [];
-    for (const [index, src] of sources.entries()) {
-      try {
-        const { bytes, type } = await getResource(src);
+    async function saveImage(src, index, {bytes, type}, recovery = false) {
         const extension = imageExtension(bytes, type);
         const mime = { png:'image/png', jpg:'image/jpeg', gif:'image/gif', webp:'image/webp', avif:'image/avif', bmp:'image/bmp', svg:'image/svg+xml' }[extension];
         if (needHtml) embeddedMapping[src] = 'data:' + mime + ';base64,' + bytes.toString('base64');
-        if (!want('images')) continue;
+        if (!want('images')) return;
+        if (recovery) {
+          const digest = hash(bytes);
+          const existing = imageFiles.find(file => file.sha256 === digest);
+          if (existing) { mapping[src] = existing.path; return; }
+        }
         const localPath = `images/${String(index + 1).padStart(3, '0')}.${extension}`;
         await writeFile(path.join(stageDirectory, localPath), bytes);
         mapping[src] = localPath;
         const description = article.images.find(image => image.src === src);
-        imageFiles.push({ path: localPath, index: index + 1, mime, source: src, alt: description?.alt || '', width: description?.width || null, height: description?.height || null, bytes: bytes.length, sha256: hash(bytes) });
-      } catch (error) { failedImages.push({ url: src, reason: error.message }); }
+        imageFiles.push({ ...(recovery ? {recovered_from:'embedded-html'} : {}), path: localPath, index: index + 1, mime, source: src, alt: description?.alt || '', width: description?.width || null, height: description?.height || null, bytes: bytes.length, sha256: hash(bytes) });
     }
-    if (failedImages.length) warnings.push(`${failedImages.length} 张正文原图下载失败，请检查保存结果。`);
-    if (want('markdown')) {
-      article.html = await page.evaluate(({ html, mapping }) => {
-        // Markdown-only replacement in an inert document must not request local
-        // output paths from the publisher's website.
-        const container = new DOMParser().parseFromString(html,'text/html').body;
-        container.querySelectorAll('img').forEach(image => {
-          const replacement = mapping[image.getAttribute('src')];
-          if (replacement) image.setAttribute('src', replacement);
-        });
-        return container.innerHTML;
-      }, { html: article.html, mapping });
-      const markdown = articleToMarkdown(article, savedAt);
-      await writeFile(path.join(stageDirectory, fileNames.markdown), markdown, 'utf8');
-
+    for (const [index, src] of sources.entries()) {
+      try { await saveImage(src,index,await getResource(src)); }
+      catch (error) { failedImages.push({ url: src, reason: error.message }); }
     }
 
     let embeddedHtml, offlineCheck = null;
     const screenshotProfiles = {};
     const screenshotFiles = [];
-    if (needHtml) {
+    if (needHtml || (want('images') && failedImages.length)) {
       onStage('保存含图片和样式的离线 HTML');
       await page.exposeFunction('__wx2mdFetch', async input => {
         try {
@@ -274,6 +269,12 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       }, {resolvedSourceUrl,imported:!!imported});
       if (!html || !html.includes('data-wx2md-body')) throw new Error('离线 HTML 未包含文章正文。');
       embeddedHtml = await page.evaluate(linkLocalImages, { html, mapping: embeddedMapping, embedded: true });
+      if (players.length) {
+        onStage('内嵌可下载的音视频');
+        const saved = await embedMedia(embeddedHtml.html, players, {allowed,imported,url:resolvedSourceUrl});
+        embeddedHtml.html = saved.html;
+        media = saved.media;
+      }
       if (embeddedHtml.linked < article.images.filter(image => mapping[image.src]).length) warnings.push('部分 HTML 图片未能替换为下载到的原图。');
       await writeFile(path.join(stageDirectory, fileNames.html), embeddedHtml.html, 'utf8');
 
@@ -283,18 +284,31 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       await offlinePage.goto(pathToFileURL(path.join(stageDirectory, fileNames.html)).href, { waitUntil: 'load', timeout: 30000 });
       offlineCheck = await offlinePage.evaluate(async () => {
         const content = document.querySelector('[data-wx2md-body], #js_content');
-        await Promise.all([...content.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+        await Promise.all([...content.querySelectorAll('img:not([data-wx2md-cover])')].map(i => i.decode().catch(() => {})));
         return {
           bodyPresent: !!content,
           bodyTextLength: (content?.textContent || '').trim().length,
-          images: content.querySelectorAll('img').length,
-          missingImages: [...content.querySelectorAll('img')].filter(i => !i.naturalWidth).length,
-          remoteImages: [...content.querySelectorAll('img')].filter(i => /^https?:/.test(i.src)).length,
+          images: content.querySelectorAll('img:not([data-wx2md-cover])').length,
+          missingImages: [...content.querySelectorAll('img:not([data-wx2md-cover])')].filter(i => !i.naturalWidth).length,
+          remoteImages: [...content.querySelectorAll('img:not([data-wx2md-cover])')].filter(i => /^https?:/.test(i.src)).length,
           remoteStylesheets: [...document.querySelectorAll('link[rel="stylesheet"]')].filter(i => /^https?:/.test(i.href)).length,
-          embeddedImages: [...content.querySelectorAll('img')].filter(i => /^data:image\//.test(i.getAttribute('src') || '')).length,
+          embeddedImages: [...content.querySelectorAll('img:not([data-wx2md-cover])')].filter(i => /^data:image\//.test(i.getAttribute('src') || '')).length,
           openableImages: content.querySelectorAll('img[data-wx2md-original-image]').length
         };
       });
+      await verifyMedia(offlinePage, media, warnings);
+      onStage('核对图片与识别正文二维码');
+      const {recovered,links} = await inspectAssets(offlinePage, failedImages.map(f=>f.url), resolvedSourceUrl);
+      qrLinks = links;
+      for (const failure of [...failedImages]) {
+        const key = importedResourceKey(failure.url);
+        const asset = recovered.get(key);
+        if (!asset) continue;
+        await saveImage(failure.url, sources.indexOf(failure.url), await getResource(asset.data), true);
+        failedImages.splice(failedImages.indexOf(failure),1);
+        failedResources.delete(key);
+        recoveredCount++;
+      }
       await offlinePage.close();
       if (shots) {
         onStage('等待长图生成资源');
@@ -323,6 +337,39 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       if (failedResources.size) warnings.push(`${failedResources.size} 个页面资源未能保存，详情见标题命名的 metadata 文件。`);
       if (!want('html')) await rm(path.join(stageDirectory,fileNames.html));
     }
+    if (want('images') && !offlineCheck && imageFiles.length) {
+      // Light mode has no HTML. Only load local raster data in a blank page.
+      const qrPage = await context.newPage();
+      await qrPage.route('**/*',route=>route.abort());
+      await qrPage.setContent('<main data-wx2md-body></main>');
+      for (const item of imageFiles.filter(i=>i.mime!=='image/svg+xml' &&
+        i.width>=80 && i.height>=80 && i.width/i.height>=0.7 && i.width/i.height<=1.45).slice(0,48)) {
+        const bytes = await readFile(path.join(stageDirectory,item.path));
+        await qrPage.evaluate(({src,index})=>{
+          const img = document.createElement('img');
+          img.src=src;img.dataset.wx2mdNumber=index;document.querySelector('main').append(img);
+        },{src:'data:'+item.mime+';base64,'+bytes.toString('base64'),index:item.index});
+      }
+      qrLinks = (await inspectAssets(qrPage)).links;
+      await qrPage.close();
+    }
+    if (failedImages.length) warnings.push(`${failedImages.length} 张正文原图下载失败，请检查保存结果。`);
+    if (want('markdown')) {
+      article.html = await page.evaluate(({ html, mapping }) => {
+        // Markdown-only replacement in an inert document must not request local
+        // output paths from the publisher's website.
+        const container = new DOMParser().parseFromString(html,'text/html').body;
+        container.querySelectorAll('img').forEach(image => {
+          const replacement = mapping[image.getAttribute('src')];
+          if (replacement) image.setAttribute('src', replacement);
+        });
+        return container.innerHTML;
+      }, { html: article.html, mapping });
+      const markdown = articleToMarkdown(article, savedAt);
+      await writeFile(path.join(stageDirectory, fileNames.markdown), markdown, 'utf8');
+
+    }
+
     for (const key of Object.keys(fileNames)) if (!want(key)) delete fileNames[key];
     const fileInfo = {};
     for (const name of [fileNames.markdown, fileNames.html, ...screenshotFiles, ...imageFiles.map(image => image.path)].filter(Boolean)) {
@@ -341,8 +388,9 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       source: job.source || 'manual', browser: browser.version(), platform: process.platform,
       file_names: fileNames, files: fileInfo, screenshots: screenshotFiles, screenshot_scale: captureScale,
       screenshot_profiles: screenshotProfiles, image_files: imageFiles,
-      html_files: [fileNames.html].filter(Boolean), html_images: !want('html') ? null : {mode:'embedded-originals',linked:embeddedHtml.linked,original_bytes_preserved:true},
-      markdown_images: !want('markdown') ? null : { mode:want('images') ? 'local-originals' : 'remote',directory:want('images') ? 'images/' : null,paths:Object.values(mapping),count:imageFiles.length,original_bytes_preserved:true },
+      html_files: [fileNames.html].filter(Boolean), html_images: !want('html') ? null : {mode:'embedded-originals',linked:embeddedHtml.linked,original_bytes_preserved:!recoveredCount && !failedImages.length},
+      markdown_images: !want('markdown') ? null : { mode:want('images') ? recoveredCount ? 'local-recovered' : 'local-originals' : 'remote',directory:want('images') ? 'images/' : null,paths:imageFiles.map(f=>f.path),count:imageFiles.length,original_bytes_preserved:!recoveredCount && !failedImages.length },
+      qr_links: qrLinks, media, recovered_images: recoveredCount,
       failed_images: failedImages, failed_resources: [...failedResources], markdown_structure: article.structure,
       warnings: [...new Set(warnings)], offline_check: offlineCheck, omitted_statistics_requests: [...auxiliaryRequests]
     };

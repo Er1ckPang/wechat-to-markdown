@@ -32,7 +32,7 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const todo = [];
 for (const [name, sha] of Object.entries(bundle.files)) {
   if (
-    !/^(?:(?:public|src|scripts|licenses)\/|node_modules\/(?:yazl|yauzl|buffer-crc32|pend)\/|package\.json$|pnpm-lock\.yaml$|THIRD_PARTY_NOTICES\.txt$|README\.(md|txt)$|[\w-]+_GUIDE.md$|CHANGELOG\.txt$)/.test(
+    !/^(?:(?:public|src|scripts|licenses)\/|node_modules\/(?:jsqr|yazl|yauzl|buffer-crc32|pend)\/|package\.json$|pnpm-lock\.yaml$|THIRD_PARTY_NOTICES\.txt$|README\.(md|txt)$|[\w-]+_GUIDE.md$|CHANGELOG\.txt$)/.test(
       name
     ) ||
     name.split('/').some((n) => !n || n.startsWith('.') || /[:\\]/.test(n))
@@ -87,7 +87,7 @@ try {
       '--no-warnings',
       '--input-type=module',
       '-e',
-      "import './src/tools.mjs';import './src/feishu.mjs';import './src/store.mjs';"
+      "import './src/archive.mjs';import './src/tools.mjs';import './src/feishu.mjs';import './src/store.mjs';"
     ],
     { cwd: root, stdio: 'inherit' }
   );

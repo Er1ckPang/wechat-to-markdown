@@ -1,6 +1,6 @@
 # 飞书真实保存结果回执指南
 
-适用版本为 **v1.6.0.p**。
+适用版本为 **v1.6.1.p**。
 
 ## 开启方式
 
@@ -54,3 +54,7 @@
 `feishu.mjs` 接收消息；`store.mjs` 和 `receipt-store.mjs` 在入队事务中建立消息到任务的订阅；`worker.mjs` 通知任务结束；`feishu-receipts.mjs` 核验文件、冻结结果、生成分段并调用官方回复接口。回执数据库不进入 Git 或源码包。
 
 官方参考：[回复消息 API](https://open.feishu.cn/document/server-docs/im-v1/message/reply)、[接收消息事件](https://open.feishu.cn/document/server-docs/im-v1/message/events/receive)、[飞书 Node SDK](https://github.com/larksuite/node-sdk)。
+
+## 图片和音视频核验
+
+回执单独列出 HTML 正文、Markdown 本地图片数和音视频离线检查结果。封面不计入视频播放成功数。网页恢复的配图会标注来源。修复历史记录不会重发回执。

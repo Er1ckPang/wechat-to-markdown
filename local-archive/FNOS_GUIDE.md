@@ -1,4 +1,4 @@
-# 飞牛 fnOS 部署指南 · v1.6.0.p
+# 飞牛 fnOS 部署指南 · v1.6.1.p
 
 用飞书单聊机器人发送文章链接。NAS 接收入队，保存结束后回复实际结果。配置完成后电脑可以关机，NAS、Docker、网络和飞书应用需保持可用。飞书通过[出站长连接](https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-)收消息，无需公网 IP、域名或入站端口。
 
@@ -8,10 +8,10 @@
 
 | 包名结尾 | 适用场景 | 首次启动的下载 |
 | --- | --- | --- |
-| `-slim-amd64.zip` | Intel / AMD，建议选此包。含可导入的完整应用镜像 `wx2md-local-1.6.0-p-slim-amd64.tar`。 | 不需要联网下载镜像、浏览器或 npm 包。 |
+| `-slim-amd64.zip` | Intel / AMD，建议选此包。含可导入的完整应用镜像 `wx2md-local-1.6.1-p-slim-amd64.tar`。 | 不需要联网下载镜像、浏览器或 npm 包。 |
 | `-online.zip` | 能连微软镜像仓库，愿意保留解压出的 `app/`。 | 只需拉取微软官方 Playwright 镜像，应用和生产依赖随包提供。 |
 
-两个包选一个，解压后分目录放置。工具镜像仅在本地交付，`wx2md-local:1.6.0-p-slim` 是导入后的本地标签。在线版的镜像列表显示 `mcr.microsoft.com/playwright`，应用由同目录的 `app/` 只读挂载。两种方式运行时都需要访问飞书和文章网站。
+两个包选一个，解压后分目录放置。工具镜像仅在本地交付，`wx2md-local:1.6.1-p-slim` 是导入后的本地标签。在线版的镜像列表显示 `mcr.microsoft.com/playwright`，应用由同目录的 `app/` 只读挂载。两种方式运行时都需要访问飞书和文章网站。
 
 **为什么以前会停在 Chrome 下载？** 旧版构建通过 Playwright 安装 Linux 组件以及 Chromium 浏览器。单看安装提示无法确定是软件源还是浏览器下载站点慢。完整归档需要浏览器执行脚本、加载图片、生成和检查 HTML、渲染两种长图。新版直接使用与 Playwright 1.63.0 配套的浏览器，启动时不用安装。NAS 桌面或其他容器的 Chrome 不在本容器内，当前工具也未接入远程调试服务。无需挂载宿主机 Chrome、开放调试端口或关闭沙箱。[Playwright 镜像说明](https://playwright.dev/docs/docker)
 
@@ -25,7 +25,7 @@
 4. 用日常的 NAS 管理员账号登录，进入包含 `docker-compose.yml` 的目录。以下以离线包为例，在线包将 `slim-amd64` 换为 `online`。运行准备脚本时使用普通账号，脚本会沿用已有的匹配配置，打印管理隧道命令。
 
 ```sh
-cd /vol1/docker/wx2md-fnos-v1.6.0.p-slim-amd64
+cd /vol1/docker/wx2md-fnos-v1.6.1.p-slim-amd64
 sh prepare.sh
 docker compose config --quiet
 ```
@@ -34,11 +34,11 @@ docker compose config --quiet
 
 ### 准备镜像
 
-- **离线包**。在 Docker 的镜像页面，若有“导入”或“本地导入”，选择解压出的 `.tar`。也可以在 NAS 终端执行下面两行，确认镜像列表出现 `wx2md-local:1.6.0-p-slim` 和 `linux/amd64`。请选择“加载镜像”（load），不要用 `docker import` 导入文件系统或直接导入 ZIP。[Docker 加载镜像说明](https://docs.docker.com/reference/cli/docker/image/load/)
+- **离线包**。在 Docker 的镜像页面，若有“导入”或“本地导入”，选择解压出的 `.tar`。也可以在 NAS 终端执行下面两行，确认镜像列表出现 `wx2md-local:1.6.1-p-slim` 和 `linux/amd64`。请选择“加载镜像”（load），不要用 `docker import` 导入文件系统或直接导入 ZIP。[Docker 加载镜像说明](https://docs.docker.com/reference/cli/docker/image/load/)
 
 ```sh
-docker load -i wx2md-local-1.6.0-p-slim-amd64.tar
-docker image inspect wx2md-local:1.6.0-p-slim --format '{{.Os}}/{{.Architecture}}'
+docker load -i wx2md-local-1.6.1-p-slim-amd64.tar
+docker image inspect wx2md-local:1.6.1-p-slim --format '{{.Os}}/{{.Architecture}}'
 ```
 
 - **在线包**。保持 `app/` 和 `deploy/` 与 Compose 在一起，创建项目时会自动拉取。也可提前在此目录执行 `docker compose pull`。若微软镜像仓库下载困难，改用离线包。离线包的 Compose 已禁用拉取。
@@ -65,7 +65,7 @@ docker compose logs --tail=60 wx2md
 用上面 `pwd -P` 输出的实际目录替换示例路径。在自己的电脑上**另开**一个 PowerShell 或终端窗口执行，保留这个窗口。
 
 ```sh
-ssh -N -o ExitOnForwardFailure=yes -L "127.0.0.1:17881:/vol1/docker/wx2md-fnos-v1.6.0.p-slim-amd64/data/admin.sock" nasadmin@192.168.1.10
+ssh -N -o ExitOnForwardFailure=yes -L "127.0.0.1:17881:/vol1/docker/wx2md-fnos-v1.6.1.p-slim-amd64/data/admin.sock" nasadmin@192.168.1.10
 ```
 
 然后在同一电脑浏览器打开 [NAS 管理页](http://127.0.0.1:17881/) 或 [保存记录](http://127.0.0.1:17881/records.html)。SSH 以登录账号访问 `data/admin.sock`，这也是管理权限的边界。关闭隧道只关闭网页访问，后台和飞书连接继续工作。部署不发布任何容器 TCP 端口。[OpenSSH 套接字转发](https://man.openbsd.org/ssh#L)

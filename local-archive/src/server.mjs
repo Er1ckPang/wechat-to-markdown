@@ -1,3 +1,4 @@
+import { repairArchive } from './repair.mjs';
 import { formats } from './formats.mjs';
 import { toolbox } from './tools.mjs';
 import http from 'node:http';
@@ -65,11 +66,12 @@ async function serveFile(res, filename, archive = false) {
   const type = mime[path.extname(filename)] || 'application/octet-stream';
   res.writeHead(200, {
     'Content-Type': type, 'Content-Length': info.size, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
-    ...(archive ? { 'Content-Security-Policy': `sandbox allow-same-origin${path.extname(filename) === '.html' ? ' allow-popups allow-popups-to-escape-sandbox allow-downloads' : ''}; default-src 'none'; img-src data: blob: 'self'; style-src 'unsafe-inline' data:; font-src data:;` } : {})
+    ...(archive ? { 'Content-Security-Policy': `sandbox allow-same-origin${path.extname(filename) === '.html' ? ' allow-popups allow-popups-to-escape-sandbox allow-downloads' : ''}; default-src 'none'; img-src data: blob: 'self'; style-src 'unsafe-inline' data:; font-src data:; media-src data:;` } : {})
   });
   createReadStream(filename).on('error', () => res.destroy()).pipe(res);
 }
 
+let repairing = '';
 const tools=await toolbox({store,worker,dataDir,json,body});
 const server = http.createServer(async (req, res) => {
   try {
@@ -82,6 +84,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/session') return json(res, 200, { token });
     if (pathname.startsWith('/api/') && !authorized(req)) return json(res, 403, { error: '页面连接已过期，请刷新。' });
     if (req.method==='GET' && pathname.startsWith('/download/')) return await tools.download(pathname.slice(10),res);
+    if (repairing && req.method==='POST' && (pathname.startsWith('/api/tools/') || pathname==='/api/stop' || pathname.startsWith('/api/jobs/'+repairing+'/'))) return json(res,409,{error:'正在修复归档，请稍后再试。'});
     if (pathname.startsWith('/api/tools/')) return await tools.handle(req,res,url,config);
     if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
     if (req.method === 'GET' && pathname === '/api/jobs') return json(res, 200, store.records(Object.fromEntries(url.searchParams)));
@@ -140,11 +143,20 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && pathname === '/api/feishu/reconnect') { receiver.start();receipts.retry();return json(res, 200, feishuStatus()); }
     if (req.method === 'POST' && pathname === '/api/feishu/receipts/retry') {receipts.retry();return json(res,200,receipts.status());}
-    const jobAction = /^\/api\/jobs\/([a-f0-9-]+)\/(retry|verify|folder|labels)$/.exec(pathname);
+    const jobAction = /^\/api\/jobs\/([a-f0-9-]+)\/(retry|verify|folder|labels|repair)$/.exec(pathname);
     if (req.method === 'POST' && jobAction) {
       if (nasMode && jobAction[2] === 'verify') return json(res, 409, { error: '请在日常浏览器打开正文，保存单个网页后从保存记录导入。' });
       if (nasMode && jobAction[2] === 'folder') return json(res, 409, { error: '请在飞牛文件管理中查看部署目录下的 archives/。' });
       const job = store.get(jobAction[1]); if (!job) throw new Error('任务不存在。');
+      if (jobAction[2] === 'repair') {
+        const input = await body(req);
+        if (repairing || tools.busy) return json(res,409,{error:'当前有其他修复或迁移任务，请稍后再试。'});
+        repairing = job.id;
+        try {
+          const result = await repairArchive(store,job.id,{dataDir,config,version,includeMedia:input.includeMedia===true});
+          return json(res,200,result);
+        } finally { repairing = ''; }
+      }
       if(jobAction[2]==='labels')return json(res,200,store.classify(job.id,await body(req)));
       if (['retry','verify'].includes(jobAction[2])) { const result = store.retry(job.id, { verification:jobAction[2] === 'verify' }); worker.kick(); return json(res, 202, result); }
       if (!job.output_dir) throw new Error('任务尚未生成文件。');
