@@ -1,6 +1,6 @@
 {
   "name": "wx2md-local",
-  "version": "1.5.1-p",
+  "version": "1.6.0-p",
   "private": true,
   "type": "module",
   "description": "本地文章归档：公众号、知乎、CSDN、博客园、普通网页与飞书收件",
@@ -20,13 +20,15 @@
   "dependencies": {
     "@larksuiteoapi/node-sdk": "1.74.0",
     "playwright": "1.63.0",
+    "pngjs": "file:vendor/pngjs",
     "single-file-core": "1.6.19",
     "turndown": "7.2.0",
     "turndown-plugin-gfm": "1.0.2",
-    "pngjs": "file:vendor/pngjs"
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
   },
-  "releaseVersion": "1.5.1.p"
+  "releaseVersion": "1.6.0.p"
 }

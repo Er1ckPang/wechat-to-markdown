@@ -1,6 +1,6 @@
 # Mac 环境安装与软件启动
 
-适用版本：v1.4.0.p；特性分支：`feat/feishu-save-receipts`。日期：2026-10-11。
+适用版本为 **v1.6.0.p**。
 
 支持 Apple Silicon（M 系列）和 Intel 64 位 Mac。系统至少 macOS 14 Sonoma，使用 Node.js 22.13+，建议安装 **Node.js 24 LTS**。这是当前 Playwright 的系统要求与本工具 SQLite 的运行要求。[Playwright 官方要求](https://playwright.dev/docs/intro#system-requirements)、[Node.js 下载](https://nodejs.org/en/download)。
 
@@ -46,7 +46,7 @@ bash install-mac.command
 bash start-mac.command
 ```
 
-网页会自动打开 **http://127.0.0.1:17880/**。粘贴公众号、知乎、CSDN、博客园等文章链接，点击“保存文章”。默认写入 `local-archive/archives/`，也可在“保存设置”中改成你自己的目录。每篇仍是标题命名的 MD、内嵌 HTML、手机与电脑两张无损 PNG、metadata，以及 MD 的 `images/`。
+网页会自动打开 **http://127.0.0.1:17880/**。粘贴公众号、知乎、CSDN、博客园等文章链接，点击“保存文章”。默认不生成长图。完整模式下可以同时输出两张无损 PNG。默认写入 `local-archive/archives/`，也可在“保存设置”中改成你自己的目录。每篇仍是标题命名的 MD、内嵌 HTML、手机与电脑两张无损 PNG、metadata，以及 MD 的 `images/`。
 
 后台启动后，关闭浏览器或启动终端窗口不会停止服务。再次启动会复用同目录、同版本的后台。若已经运行旧版或另一个目录，先在旧网页“保存设置 → 停止本地工具”中停止。
 

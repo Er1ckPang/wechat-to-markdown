@@ -23,6 +23,9 @@ export class Store {
       CREATE INDEX IF NOT EXISTS jobs_status_created ON jobs(status,created_at);
       CREATE TABLE IF NOT EXISTS received_messages (id TEXT PRIMARY KEY, received_at TEXT NOT NULL);
     `);
+    const columns = this.db.prepare('PRAGMA table_info(jobs)').all().map(c=>c.name);
+    if (!columns.includes('category')) this.db.exec("ALTER TABLE jobs ADD COLUMN category TEXT NOT NULL DEFAULT ''");
+    if (!columns.includes('tags')) this.db.exec("ALTER TABLE jobs ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'");
     this.receipts = new ReceiptStore(this);
     this.db.prepare("UPDATE jobs SET status='pending', stage='重新启动后继续保存', updated_at=? WHERE status='processing'").run(new Date().toISOString());
   }
@@ -55,11 +58,27 @@ export class Store {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
 
-  decode(row) { return row ? { ...row, metadata: row.metadata ? JSON.parse(row.metadata) : null } : null; }
+  classify(id, {category='',tags=[]}) {
+    if (!this.get(id)) throw new Error('记录不存在。');
+    const labels = [...new Set((Array.isArray(tags) ? tags : String(tags).split(/[,，、]/)).map(v=>String(v).trim()).filter(Boolean))];
+    if (labels.length>20 || labels.some(v=>v.length>32) || String(category).trim().length>60) throw new Error('分类最长 60 字，最多 20 个标签，每个最长 32 字。');
+    this.db.prepare('UPDATE jobs SET category=?,tags=?,updated_at=? WHERE id=?')
+      .run(String(category).trim(),JSON.stringify(labels),new Date().toISOString(),id);
+    return compactJob(this.get(id));
+  }
+  decode(row) { return row ? { ...row, tags:JSON.parse(row.tags || '[]'), metadata: row.metadata ? JSON.parse(row.metadata) : null } : null; }
   get(id) { return this.decode(this.db.prepare('SELECT * FROM jobs WHERE id=?').get(id)); }
-  enqueueBatch(urls, force = false) {
+  enqueueBatch(urls, force = false, draft = false) {
     validateBatch(urls); this.db.exec('BEGIN IMMEDIATE');
-    try { const results = urls.map(url => this.enqueue(url, 'manual', '', force)); this.db.exec('COMMIT'); return results; }
+    try { const results = urls.map(url => {
+        if (draft && !force) {
+          const previous=this.db.prepare("SELECT * FROM jobs WHERE article_key=? AND status='draft'").get(articleKey(url));
+          if (previous) return {job:this.decode(previous),duplicate:true};
+        }
+        const result=this.enqueue(url, 'manual', '', force);
+        if (draft && !result.duplicate) result.job=this.update(result.job.id,{status:'draft',stage:'未启动归档'});
+        return result;
+      }); this.db.exec('COMMIT'); return results; }
     catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
   enqueueImport(url, descriptor, jobId = '') {

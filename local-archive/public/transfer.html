@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>导入与导出 · wx2md</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <a href="/" class="brand"
+          ><span class="brand-mark">文</span><span>在线文章本地保存<small>wx2md Local</small></span></a
+        >
+        <div class="header-actions">
+          <a href="/">首页</a><a href="/records.html">文章管理</a><a href="/screenshots.html">生成长图</a>
+        </div>
+      </header>
+      <main class="tool-main">
+        <section class="hero records-hero">
+          <p class="eyebrow">跨设备迁移</p>
+          <h1>导入与导出</h1>
+          <p class="intro">在 Windows、macOS 和飞牛之间迁移文章、分组和标签。</p>
+        </section>
+        <nav class="tabs">
+          <button id="tab-in" class="active">导入旧记录</button><button id="tab-out">导出 ZIP</button>
+        </nav>
+        <section class="card">
+          <div id="in">
+            <form id="import" class="form-grid">
+              <label class="wide"
+                >迁移来源<select id="origin">
+                  <option value="zip">wx2md 迁移 ZIP</option>
+                  <option value="folder">本机旧版软件目录（v1.4.0.p 起）</option>
+                </select></label
+              >
+              <label id="zip-box" class="wide">迁移包<input type="file" accept=".zip" id="zip" /></label>
+              <label id="folder-box" class="wide" hidden
+                >包含 data/jobs.sqlite 的旧目录<input
+                  id="folder"
+                  placeholder="D:\…\local-archive 或 /Users/…/local-archive"
+              /></label>
+              <p class="wide note" id="target"></p>
+              <div id="in-formats" class="wide"></div>
+              <div class="wide"><button class="primary">校验并导入</button></div>
+            </form>
+          </div>
+          <div id="out" hidden>
+            <form id="export" class="form-grid">
+              <div class="wide">
+                <h2 id="scope"></h2>
+                <p class="note" id="criteria"></p>
+                <a id="filter-link" href="/records.html">调整分组、标签和时间筛选 →</a>
+              </div>
+              <div id="out-formats" class="wide"></div>
+              <div class="wide"><button class="primary">生成迁移 ZIP</button></div>
+            </form>
+          </div>
+        </section>
+        <p class="note">
+          只迁移已存在的文件，不补抓网页。按文章链接去重，已有归档优先。迁移包始终包含必要的记录索引和分类，不含飞书配置、会话及数据库。导入中的未完成任务不会自动启动。仅导入可信来源，建议先备份。<a
+            href="/guide.html"
+            >迁移说明 ↗</a
+          >
+        </p>
+        <section id="result" class="card" aria-live="polite" hidden>
+          <h2 id="progress"></h2>
+          <div id="details"></div>
+        </section>
+      </main>
+      <footer>生成的下载链接保留 1 小时，关闭服务后失效。请保持页面打开，直至任务结束。</footer>
+    </div>
+    <script type="module" src="/tools.js"></script>
+  </body>
+</html>

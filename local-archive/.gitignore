@@ -3,3 +3,9 @@ data/
 archives/
 logs/
 .staging/
+
+.updates/
+dist/
+__pycache__/
+*.pyc
+.env

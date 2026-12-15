@@ -1,3 +1,4 @@
+import { formats, profiles } from './formats.mjs';
 import { launchBrowser } from './browser.mjs';
 export { launchBrowser } from './browser.mjs';
 import { mkdir, readFile, writeFile, rename, stat, rm } from 'node:fs/promises';
@@ -63,6 +64,10 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
   const sourceUrl = fixtureOrigin ? job.url : articleUrl(job.metadata?.browser_import ? job.metadata.browser_import_url || job.metadata.resolved_url || job.url : job.url);
   let site = fixtureOrigin ? testOptions.site || { platform: 'wechat', label: '微信公众号', kind: 'article' } : articleSite(sourceUrl);
   const allowed = createResourcePolicy(site.platform, { fixtureOrigin });
+  const selected = formats(config.formats);
+  const want = key => selected.includes(key);
+  const shots = want('mobile') || want('desktop');
+  const needHtml = shots || want('html');
   const captureScale = [1, 2, 3, 4].includes(Number(config.screenshotScale)) ? Number(config.screenshotScale) : 3;
   const browser = await launchBrowser(config);
   const warnings = []; const failedResources = new Set(); const failedImages = []; const auxiliaryRequests = new Set();
@@ -165,7 +170,7 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       : path.join(path.resolve(config.archiveDir), site.label, account, directoryName);
     const stagingRoot = path.join(path.resolve(config.archiveDir), '.staging');
     stageDirectory = path.join(stagingRoot, `${job.id}-${Date.now()}`);
-    await mkdir(path.join(stageDirectory, 'images'), { recursive: true });
+    await mkdir(want('images') ? path.join(stageDirectory, 'images') : stageDirectory, { recursive: true });
     // Leave room for Windows paths and the longest suffix; normalize unsafe title characters.
     const titleStem = safeName(article.title, Math.max(12, Math.min(70, 240 - finalDirectory.length - 15)));
     const fileNames = { markdown: `${titleStem}.md`, html: `${titleStem}.html`,
@@ -202,119 +207,131 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       failedResources.add(url); throw lastError;
     }
 
-    onStage('保存 Markdown 本地原图');
+    if (needHtml || want('images')) onStage('读取正文原图');
     const mapping = {}; const embeddedMapping = {}; const imageFiles = [];
-    for (const [index, src] of [...new Set(article.images.map(image => image.src))].entries()) {
+    const sources = needHtml || want('images') ? [...new Set(article.images.map(image => image.src))] : [];
+    for (const [index, src] of sources.entries()) {
       try {
         const { bytes, type } = await getResource(src);
         const extension = imageExtension(bytes, type);
         const mime = { png:'image/png', jpg:'image/jpeg', gif:'image/gif', webp:'image/webp', avif:'image/avif', bmp:'image/bmp', svg:'image/svg+xml' }[extension];
+        if (needHtml) embeddedMapping[src] = 'data:' + mime + ';base64,' + bytes.toString('base64');
+        if (!want('images')) continue;
         const localPath = `images/${String(index + 1).padStart(3, '0')}.${extension}`;
         await writeFile(path.join(stageDirectory, localPath), bytes);
         mapping[src] = localPath;
-        embeddedMapping[src] = `data:${mime};base64,${bytes.toString('base64')}`;
         const description = article.images.find(image => image.src === src);
         imageFiles.push({ path: localPath, index: index + 1, mime, source: src, alt: description?.alt || '', width: description?.width || null, height: description?.height || null, bytes: bytes.length, sha256: hash(bytes) });
       } catch (error) { failedImages.push({ url: src, reason: error.message }); }
     }
-    if (failedImages.length) warnings.push(`${failedImages.length} 张 Markdown 图片下载失败，保留了原链接。`);
-    article.html = await page.evaluate(({ html, mapping }) => {
-      // Markdown-only replacement in an inert document must not request local
-      // output paths from the publisher's website.
-      const container = new DOMParser().parseFromString(html,'text/html').body;
-      container.querySelectorAll('img').forEach(image => {
-        const replacement = mapping[image.getAttribute('src')];
-        if (replacement) image.setAttribute('src', replacement);
-      });
-      return container.innerHTML;
-    }, { html: article.html, mapping });
-    const markdown = articleToMarkdown(article, savedAt);
-    await writeFile(path.join(stageDirectory, fileNames.markdown), markdown, 'utf8');
+    if (failedImages.length) warnings.push(`${failedImages.length} 张正文原图下载失败，请检查保存结果。`);
+    if (want('markdown')) {
+      article.html = await page.evaluate(({ html, mapping }) => {
+        // Markdown-only replacement in an inert document must not request local
+        // output paths from the publisher's website.
+        const container = new DOMParser().parseFromString(html,'text/html').body;
+        container.querySelectorAll('img').forEach(image => {
+          const replacement = mapping[image.getAttribute('src')];
+          if (replacement) image.setAttribute('src', replacement);
+        });
+        return container.innerHTML;
+      }, { html: article.html, mapping });
+      const markdown = articleToMarkdown(article, savedAt);
+      await writeFile(path.join(stageDirectory, fileNames.markdown), markdown, 'utf8');
 
-    onStage('保存含图片和样式的离线 HTML');
-    await page.exposeFunction('__wx2mdFetch', async input => {
-      try {
-        const result = await getResource(input);
-        return { data: result.bytes.toString('base64'), type: result.type, status: result.status };
-      } catch (error) { return { error: error.message }; }
-    });
-    await page.addScriptTag({ path: singleFilePath });
-    const html = await page.evaluate(async ({resolvedSourceUrl,imported}) => {
-      const data = await singlefile.getPageData({
-        url: resolvedSourceUrl, filenameTemplate: 'original.html', filenameMaxLength: 190,
-        blockScripts: true, blockVideos: true, blockAudios: true, blockFonts: false,
-        removeFrames: true, removeHiddenElements: imported, removeUnusedStyles: imported, removeUnusedFonts: imported,
-        compressHTML: false, compressContent: false, loadDeferredContent: false,
-        saveOriginalURLs: true, insertMetaCSP: true, insertCanonicalLink: true, insertSingleFileComment: true,
-        maxResourceSizeEnabled: true, maxResourceSize: 25, networkTimeout: 20000,
-        removeAlternativeFonts: false, removeAlternativeImages: false, groupDuplicateImages: false
-      }, {
-        fetch: async url => {
-          const result = await globalThis.__wx2mdFetch(String(url));
-          if (result.error) throw new Error(result.error);
-          const bytes = Uint8Array.from(atob(result.data), ch => ch.charCodeAt(0));
-          return { status: result.status, headers: new Headers({ 'content-type': result.type }), arrayBuffer: async () => bytes.buffer };
-        }
-      });
-      return data.content;
-    }, {resolvedSourceUrl,imported:!!imported});
-    if (!html || !html.includes('data-wx2md-body')) throw new Error('离线 HTML 未包含文章正文。');
-    const embeddedHtml = await page.evaluate(linkLocalImages, { html, mapping: embeddedMapping, embedded: true });
-    if (embeddedHtml.linked < article.images.filter(image => mapping[image.src]).length) warnings.push('部分 HTML 图片未能替换为下载到的原图。');
-    await writeFile(path.join(stageDirectory, fileNames.html), embeddedHtml.html, 'utf8');
+    }
 
-    onStage('检查离线文件');
-    const offlinePage = await context.newPage();
-    await offlinePage.route('**/*', route => /^https?:/.test(route.request().url()) ? route.abort() : route.continue());
-    await offlinePage.goto(pathToFileURL(path.join(stageDirectory, fileNames.html)).href, { waitUntil: 'load', timeout: 30000 });
-    const offlineCheck = await offlinePage.evaluate(async () => {
-      const content = document.querySelector('[data-wx2md-body], #js_content');
-      await Promise.all([...content.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
-      return {
-        bodyPresent: !!content,
-        bodyTextLength: (content?.textContent || '').trim().length,
-        images: content.querySelectorAll('img').length,
-        missingImages: [...content.querySelectorAll('img')].filter(i => !i.naturalWidth).length,
-        remoteImages: [...content.querySelectorAll('img')].filter(i => /^https?:/.test(i.src)).length,
-        remoteStylesheets: [...document.querySelectorAll('link[rel="stylesheet"]')].filter(i => /^https?:/.test(i.href)).length,
-        embeddedImages: [...content.querySelectorAll('img')].filter(i => /^data:image\//.test(i.getAttribute('src') || '')).length,
-        openableImages: content.querySelectorAll('img[data-wx2md-original-image]').length
-      };
-    });
-    await offlinePage.close();
-    const profiles = { mobile: { width:432, height:768, ratio:'9:16', label:'手机' }, desktop: { width:1280, height:720, ratio:'16:9', label:'电脑' } };
+    let embeddedHtml, offlineCheck = null;
     const screenshotProfiles = {};
     const screenshotFiles = [];
-    onStage('等待长图生成资源');
-    clearTimeout(maxTime); // Waiting for another job's capture must not consume this job's timeout.
-    await (testOptions.withCaptureSlot || (callback => callback()))(async () => {
-    maxTime = setTimeout(() => browser.close().catch(() => {}), 300000);
-    for (const [name, profile] of Object.entries(profiles)) {
-      onStage(`按${profile.label}阅读窗口排版并检查长图接缝`);
-      const capturePage = await context.newPage();
-      try {
-        await capturePage.setViewportSize({width:profile.width,height:profile.height});
-        await capturePage.route('**/*', route => /^https?:/.test(route.request().url()) ? route.abort() : route.continue());
-        await capturePage.goto(pathToFileURL(path.join(stageDirectory,fileNames.html)).href, {waitUntil:'load',timeout:30000});
-        const captured = await captureScreenshot(capturePage, stageDirectory, warnings, captureScale, onStage,
-          { stem:path.basename(fileNames[name],'.png'), label:profile.label, fitToViewport:true, cropToArticle:true, singleFile:true });
-        screenshotProfiles[name] = { viewport: {width:profile.width,height:profile.height,ratio:profile.ratio,deviceScaleFactor:captureScale}, file:fileNames[name], check:captured.check };
-        screenshotFiles.push(...captured.files);
-      } finally { await capturePage.close(); }
+    if (needHtml) {
+      onStage('保存含图片和样式的离线 HTML');
+      await page.exposeFunction('__wx2mdFetch', async input => {
+        try {
+          const result = await getResource(input);
+          return { data: result.bytes.toString('base64'), type: result.type, status: result.status };
+        } catch (error) { return { error: error.message }; }
+      });
+      await page.addScriptTag({ path: singleFilePath });
+      const html = await page.evaluate(async ({resolvedSourceUrl,imported}) => {
+        const data = await singlefile.getPageData({
+          url: resolvedSourceUrl, filenameTemplate: 'original.html', filenameMaxLength: 190,
+          blockScripts: true, blockVideos: true, blockAudios: true, blockFonts: false,
+          removeFrames: true, removeHiddenElements: imported, removeUnusedStyles: imported, removeUnusedFonts: imported,
+          compressHTML: false, compressContent: false, loadDeferredContent: false,
+          saveOriginalURLs: true, insertMetaCSP: true, insertCanonicalLink: true, insertSingleFileComment: true,
+          maxResourceSizeEnabled: true, maxResourceSize: 25, networkTimeout: 20000,
+          removeAlternativeFonts: false, removeAlternativeImages: false, groupDuplicateImages: false
+        }, {
+          fetch: async url => {
+            const result = await globalThis.__wx2mdFetch(String(url));
+            if (result.error) throw new Error(result.error);
+            const bytes = Uint8Array.from(atob(result.data), ch => ch.charCodeAt(0));
+            return { status: result.status, headers: new Headers({ 'content-type': result.type }), arrayBuffer: async () => bytes.buffer };
+          }
+        });
+        return data.content;
+      }, {resolvedSourceUrl,imported:!!imported});
+      if (!html || !html.includes('data-wx2md-body')) throw new Error('离线 HTML 未包含文章正文。');
+      embeddedHtml = await page.evaluate(linkLocalImages, { html, mapping: embeddedMapping, embedded: true });
+      if (embeddedHtml.linked < article.images.filter(image => mapping[image.src]).length) warnings.push('部分 HTML 图片未能替换为下载到的原图。');
+      await writeFile(path.join(stageDirectory, fileNames.html), embeddedHtml.html, 'utf8');
+
+      onStage('检查离线文件');
+      const offlinePage = await context.newPage();
+      await offlinePage.route('**/*', route => /^https?:/.test(route.request().url()) ? route.abort() : route.continue());
+      await offlinePage.goto(pathToFileURL(path.join(stageDirectory, fileNames.html)).href, { waitUntil: 'load', timeout: 30000 });
+      offlineCheck = await offlinePage.evaluate(async () => {
+        const content = document.querySelector('[data-wx2md-body], #js_content');
+        await Promise.all([...content.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+        return {
+          bodyPresent: !!content,
+          bodyTextLength: (content?.textContent || '').trim().length,
+          images: content.querySelectorAll('img').length,
+          missingImages: [...content.querySelectorAll('img')].filter(i => !i.naturalWidth).length,
+          remoteImages: [...content.querySelectorAll('img')].filter(i => /^https?:/.test(i.src)).length,
+          remoteStylesheets: [...document.querySelectorAll('link[rel="stylesheet"]')].filter(i => /^https?:/.test(i.href)).length,
+          embeddedImages: [...content.querySelectorAll('img')].filter(i => /^data:image\//.test(i.getAttribute('src') || '')).length,
+          openableImages: content.querySelectorAll('img[data-wx2md-original-image]').length
+        };
+      });
+      await offlinePage.close();
+      if (shots) {
+        onStage('等待长图生成资源');
+        clearTimeout(maxTime); // Waiting for another job's capture must not consume this job's timeout.
+        await (testOptions.withCaptureSlot || (callback => callback()))(async () => {
+          maxTime = setTimeout(() => browser.close().catch(() => {}), 300000);
+          for (const [name, profile] of Object.entries(profiles)) {
+            if (!want(name)) continue;
+            onStage(`按${profile.label}阅读窗口排版并检查长图接缝`);
+            const capturePage = await context.newPage();
+            try {
+              await capturePage.setViewportSize({width:profile.width,height:profile.height});
+              await capturePage.route('**/*', route => /^https?:/.test(route.request().url()) ? route.abort() : route.continue());
+              await capturePage.goto(pathToFileURL(path.join(stageDirectory,fileNames.html)).href, {waitUntil:'load',timeout:30000});
+              const captured = await captureScreenshot(capturePage, stageDirectory, warnings, captureScale, onStage,
+                { stem:path.basename(fileNames[name],'.png'), label:profile.label, fitToViewport:true, cropToArticle:true, singleFile:true });
+              screenshotProfiles[name] = { viewport: {width:profile.width,height:profile.height,ratio:profile.ratio,deviceScaleFactor:captureScale}, file:fileNames[name], check:captured.check };
+              screenshotFiles.push(...captured.files);
+            } finally { await capturePage.close(); }
+          }
+        });
+      }
+      if (!offlineCheck.bodyPresent) throw new Error('离线检查未找到正文。');
+      if (offlineCheck.missingImages) warnings.push(`断网检查发现 HTML 正文有 ${offlineCheck.missingImages} 张图片未显示。`);
+      if (offlineCheck.remoteImages || offlineCheck.remoteStylesheets) warnings.push('离线 HTML 仍有远程图片或样式引用。');
+      if (failedResources.size) warnings.push(`${failedResources.size} 个页面资源未能保存，详情见标题命名的 metadata 文件。`);
+      if (!want('html')) await rm(path.join(stageDirectory,fileNames.html));
     }
-    });
-    if (!offlineCheck.bodyPresent) throw new Error('离线检查未找到正文。');
-    if (offlineCheck.missingImages) warnings.push(`断网检查发现 HTML 正文有 ${offlineCheck.missingImages} 张图片未显示。`);
-    if (offlineCheck.remoteImages || offlineCheck.remoteStylesheets) warnings.push('离线 HTML 仍有远程图片或样式引用。');
-    if (failedResources.size) warnings.push(`${failedResources.size} 个页面资源未能保存，详情见标题命名的 metadata 文件。`);
+    for (const key of Object.keys(fileNames)) if (!want(key)) delete fileNames[key];
     const fileInfo = {};
-    for (const name of [fileNames.markdown, fileNames.html, ...screenshotFiles, ...imageFiles.map(image => image.path)]) {
+    for (const name of [fileNames.markdown, fileNames.html, ...screenshotFiles, ...imageFiles.map(image => image.path)].filter(Boolean)) {
       const bytes = await readFile(path.join(stageDirectory, name));
       if (!bytes.length) throw new Error(`${name} 文件为空。`);
       fileInfo[name] = { bytes: bytes.length, sha256: hash(bytes), ...(name.endsWith('.png') ? { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } : {}) };
     }
     const metadata = {
-      format_version: 4, tool: 'wx2md-local', tool_version: toolVersion, status: warnings.length ? 'partial' : 'completed',
+      format_version: 4, formats: selected, tool: 'wx2md-local', tool_version: toolVersion, status: warnings.length ? 'partial' : 'completed',
       title: article.title, account: article.accountName, author: article.author, published_at: article.publishTime,
       site: site.platform, site_name: site.label, article_kind: site.kind, extraction: article.extraction,
       original_url: job.url, resolved_url: article.sourceUrl, saved_at: savedAt.toISOString(), timezone: 'Asia/Shanghai',
@@ -324,12 +341,12 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       source: job.source || 'manual', browser: browser.version(), platform: process.platform,
       file_names: fileNames, files: fileInfo, screenshots: screenshotFiles, screenshot_scale: captureScale,
       screenshot_profiles: screenshotProfiles, image_files: imageFiles,
-      html_files: [fileNames.html], html_images: {mode:'embedded-originals',linked:embeddedHtml.linked,original_bytes_preserved:true},
-      markdown_images: { mode:'local-originals',directory:'images/',paths:Object.values(mapping),count:imageFiles.length,original_bytes_preserved:true },
+      html_files: [fileNames.html].filter(Boolean), html_images: !want('html') ? null : {mode:'embedded-originals',linked:embeddedHtml.linked,original_bytes_preserved:true},
+      markdown_images: !want('markdown') ? null : { mode:want('images') ? 'local-originals' : 'remote',directory:want('images') ? 'images/' : null,paths:Object.values(mapping),count:imageFiles.length,original_bytes_preserved:true },
       failed_images: failedImages, failed_resources: [...failedResources], markdown_structure: article.structure,
       warnings: [...new Set(warnings)], offline_check: offlineCheck, omitted_statistics_requests: [...auxiliaryRequests]
     };
-    await writeFile(path.join(stageDirectory, fileNames.metadata), JSON.stringify(metadata, null, 2), 'utf8');
+    if (want('metadata')) await writeFile(path.join(stageDirectory, fileNames.metadata), JSON.stringify(metadata, null, 2), 'utf8');
     await mkdir(path.dirname(finalDirectory), { recursive: true });
     try { await stat(finalDirectory); finalDirectory += '_' + Date.now(); } catch { /* 新目录 */ }
     await rename(stageDirectory, finalDirectory); stageDirectory = null;

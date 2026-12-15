@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>多网站文章保存指南 · wx2md Local</title><style>
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#243429;font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:940px;margin:auto;padding:35px 30px 70px}a{color:#276448}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;font-size:22px}code{background:#e8eee4;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}pre{background:#223a2b;color:#eaf2e8;border-radius:8px;padding:18px;overflow:auto}pre code{background:none;overflow-wrap:normal;padding:0}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #dce3d9;text-align:left;padding:10px}th{background:#e9eee5}li{margin:9px 0}nav{display:flex;gap:20px;border-bottom:1px solid #dce3d9;padding-bottom:15px}@media(max-width:600px){main{padding:24px 18px}h1{font-size:25px}table{font-size:13px}}
 </style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17880/">打开本地工具</a></nav><h1>多网站文章保存指南</h1>
-<p>适用版本：<strong>v1.4.0.p</strong>；特性分支：<code>feat/feishu-save-receipts</code>。基于 v1.3.0.p（提交 <code>564a6f94c646f3c1557c1db7c6969827d8caf86a</code>）开发。飞书发来混合站点链接后，保存结束会回复每篇真实结果，开通发消息权限与排障见 <a href="public/feishu-receipts-guide.html">回执指南</a>。</p>
+<p>适用版本为 <strong>v1.6.0.p</strong>。</p>
 <h2>支持范围</h2>
 <table>
 <thead>
@@ -48,14 +48,14 @@
 <li>Windows 双击 <code>启动工具.cmd</code>；Mac 按 <a href="mac-guide.html">Mac 安装指南</a> 启动。</li>
 <li>打开 <strong><a href="http://127.0.0.1:17880/">http://127.0.0.1:17880/</a></strong>，在“手动保存”粘贴文章链接。</li>
 <li>每次最多 100 个不同链接，可以混合多个网站，也可粘贴含链接的文本。</li>
-<li>等记录显示“保存完成”，打开 MD、内嵌 HTML、手机长图或电脑长图。</li>
+<li>等记录显示“保存完成”，打开 MD、内嵌 HTML、按需开启的手机长图或电脑长图。</li>
 </ol>
 <p>已配置的飞书机器人继续使用同一套连接。给它单聊发送上述链接即可，支持纯文本和富文本中的多个网站链接，网页显示来源、站点和结果。未配置时按 <a href="guide.html#feishu">完整指南</a> 创建机器人。“先测试本地消息处理”可验证本地提取、队列、保存与去重，但不能证明真实飞书消息投递成功。</p>
 <p>同一篇专用站点文章的分享参数不会产生重复任务。普通网页仅忽略已知跟踪参数，保留可能影响正文的查询参数。要更新内容请点“重新保存”，会生成新目录。本次没有增加微信个人聊天监听；电脑需要开机、联网、后台保持运行。</p>
 <h2>100 篇批量与并发</h2>
 <p>手动、消息模拟和飞书每次最多 100 个不同链接；超过 100 篇整批拒绝，请拆分发送。网页提交内容最多 1 MB，飞书还受消息平台自身长度限制。先持久入队，后台逐步处理；不同批次可继续排队。</p>
-<p>“保存设置”选择 1–4 篇同时保存，默认 2 篇。同网站最多 2 篇，新采集间隔约 800 毫秒；长图逐篇生成，其余任务可继续采集与下载。并发不保证成倍提速，网络、CPU、磁盘和网站限流都会影响速度。内存较少或显示浏览器人工验证时可设为 1 篇。降低并发后已开始的任务正常完成。</p>
-<p>队列显示等待数量与当前并发，最近 300 条记录可见，全部记录在数据库中。收到网站限流提示时，暂停该网站的新任务约 60 秒，其他网站可继续；限流失败的那篇不自动反复重试，请稍后重新保存。</p>
+<p>新安装默认自动选择并发。Windows 和 Mac 自动同时保存 1–3 篇，飞牛为 1–2 篇。手动仍可设为 1–4 篇。设置页显示当前上限、处理器负载和可用内存。升级后保留原来的手动设置，选择“自动”并保存即可启用。同网站最多 2 篇，新采集间隔约 800 毫秒；长图逐篇生成，其余任务可继续采集与下载。并发不保证成倍提速，网络、CPU、磁盘和网站限流都会影响速度。内存较少或显示浏览器人工验证时可设为 1 篇。降低并发后已开始的任务正常完成。</p>
+<p>队列显示等待数量与当前并发，可查看最多 10000 条匹配记录，全部记录在数据库中。收到网站限流提示时，暂停该网站的新任务约 60 秒，其他网站可继续；限流失败的那篇不自动反复重试，请稍后重新保存。</p>
 <h2>失效与公众号迁移</h2>
 <ul>
 <li>明确删除、过期、侵权下架、违规或 HTTP 404／410：显示“链接已失效”，网页汇总提醒，不保存错误页。恢复后可重新保存。</li>
@@ -76,7 +76,7 @@
 <ul>
 <li><strong>MD</strong>：可编辑正文，保留标题、列表、引用、代码语言、表格及可识别的 LaTeX；原图字节存放在 <code>images/</code>，使用相对引用。移动 MD 必须带走图片目录。</li>
 <li><strong>HTML</strong>：图片和样式内嵌，可独立断网阅读、点击查看原图。新站点保留选中正文 DOM 和主要字体、颜色、间距、代码样式，移除导航、推荐、评论、悬浮工具条，标题与作者使用统一阅读容器。公众号沿用原页面归档。</li>
-<li><strong>两张 PNG</strong>：手机 432×768、电脑 1280×720 阅读窗口重新排版，默认 3 倍设备像素，逐屏采集并验证接缝，无损编码。比例指窗口，整篇长图高度取决于文章长度。</li>
+<li><strong>两张 PNG（可选）</strong>：手机 432×768、电脑 1280×720 阅读窗口重新排版，默认 3 倍设备像素，逐屏采集并验证接缝，无损编码。比例指窗口，整篇长图高度取决于文章长度。</li>
 <li><strong>metadata</strong>：新增 <code>site</code>、<code>site_name</code>、<code>article_kind</code>、<code>extraction</code>，记录站点、文章／回答类型和正文选择方式。JSON 的 <code>platform</code> 仍表示运行系统；MD 的 Front Matter 中 <code>platform</code> 表示来源站点。</li>
 </ul>
 <p>Markdown 的字体、颜色和间距由阅读器决定，以 HTML 为准。新站点输出是正文阅读版；宽度变化会重新换行。</p>
@@ -101,7 +101,7 @@
 <li>在日常 Edge / Chrome 中打开实际文章；迁移文章使用记录卡片的“新文章”链接。先正常通过网站验证，确认正文可见。</li>
 <li>滚动到正文底部，等待图片加载。保存为“网页，单个文件”（<code>.mhtml</code> / <code>.mht</code>）；没有该选项时，使用 <a href="https://github.com/gildas-lormeau/SingleFile">SingleFile</a> 扩展保存单个内嵌 <code>.html</code> 文件。</li>
 <li>首页展开“采集浏览器验证超时？从普通浏览器导入”，填写浏览器中实际保存的文章链接，选择文件（最多64 MB），点击“导入并生成归档”。失败记录的导入入口会预填新链接并继续原任务，保留迁移链。</li>
-<li>到保存记录页查看 MD、内嵌 HTML、双长图及 metadata；MD 原图在 <code>images/</code>。缺失资源会给出提示。</li>
+<li>到保存记录页查看 MD、内嵌 HTML、可选长图及 metadata；MD 原图在 <code>images/</code>。缺失资源会给出提示。</li>
 </ol>
 <p>导入不请求微信验证服务；MHTML 由 Chromium 原生解析，在禁用网页脚本、断网且阻止其他本地文件的环境读取资源。图片字节保持原样，截图固定动图首帧。metadata 记录用户导入来源、文件校验值和 <code>network_used:false</code>。原始导入副本保存在私有 <code>data/browser-imports/</code> 供重试，最终文章文件数量保持一致。</p>
 <p>普通“完整网页”产生的 HTML＋资源文件夹不支持直接导入；请使用上述单文件方式。如果日常浏览器也打不开正文或同样验证超时，需要先解决网站访问／网络问题。工具无法恢复未加载、未保存的内容。</p>

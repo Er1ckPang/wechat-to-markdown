@@ -1,3 +1,4 @@
+import { picker } from './formats.js';
 import { renderJobs as renderRecordJobs } from './job-ui.js';
 const $ = id => document.getElementById(id);
 let token = '', initialized = false, latest = null, lastJobs = '', refreshing = false, toastTimer;
@@ -29,6 +30,8 @@ async function refresh() {
       $('receipt-detail').className = 'connection-detail' + (receipt?.lastError ? ' error' : '');
       $('receipt-detail').textContent = receipt ? `${receipt.enabled ? '保存结果回执已开启' : '保存结果回执已关闭'} · ${receipt.waiting} 条等待保存结束 · ${receipt.pending + receipt.sending} 条待送达 · ${receipt.sent} 条已送达${receipt.lastError ? '。' + receipt.lastError : ''}` : '';
       $('retry-receipts').disabled = !receipt?.enabled || !(receipt.pending || receipt.sending);
+    const cap=latest.worker.capacity;
+    $('capacity').textContent=cap?.mode==='auto' ? '自动 '+cap.limit+' 篇 · '+cap.reason+' · '+cap.cpus+' 线程 / 可用 '+cap.freeGiB+' GiB'+(cap.cpuPercent===null?'':' / CPU '+cap.cpuPercent+'%') : '当前并发上限 '+latest.worker.concurrency+' 篇';
     const pending = latest.stats.pending || 0;
     $('queue-note').textContent = `${pending} 篇等待 · 并发 ${latest.worker.active}/${latest.worker.concurrency}` + (latest.worker.pausedHosts.length ? ' · 网站限流，等待恢复' : '');
     const invalidCount = latest.stats.invalid || 0;
@@ -45,6 +48,7 @@ async function refresh() {
         $('archive-dir').readOnly = true;
         $('nas-settings-note').hidden = false;
       }
+      formats.set(latest.config.formats);
       $('archive-dir').value = latest.config.archiveDir; $('screenshot-scale').value = latest.config.screenshotScale || 3; $('show-browser').checked = latest.config.showBrowser;
       $('concurrency').value = latest.config.concurrency;
       $('app-id').value = latest.config.feishu.appId; $('feishu-enabled').checked = latest.config.feishu.enabled; $('allowed-senders').value = latest.config.feishu.allowedSenders.join(', ');
@@ -64,6 +68,12 @@ document.querySelectorAll('[data-tab]').forEach(button => button.onclick = () =>
   document.querySelectorAll('.tab-panel').forEach(p => p.hidden = p.id !== 'tab-' + button.dataset.tab);
 });
 async function submit(button, callback) { button.disabled = true; try { await callback(); await refresh(); } catch (error) { toast(error.message, true); } finally { button.disabled = false; } }
+const formats=picker($('file-picker'));
+$('draft').onclick=()=>submit($('draft'),async()=>{
+  const r=await api('/api/jobs',{text:$('links').value,draft:true});
+  toast('新增 '+r.results.filter(v=>!v.duplicate).length+' 条未启动记录。可到文章管理中启动归档。');
+  $('links').value='';
+});
 $('save').onclick = () => submit($('save'), async () => {
   const result = await api('/api/jobs', { text: $('links').value }); const duplicate = result.results.filter(x => x.duplicate).length;
   toast(duplicate === result.results.length ? '这些文章已在保存记录中。' : `已加入 ${result.results.length - duplicate} 篇文章${duplicate ? `，跳过 ${duplicate} 篇重复文章` : ''}。`);
@@ -78,7 +88,7 @@ $('import-form').onsubmit = event => { event.preventDefault(); submit(event.subm
   const result = await response.json(); if (!response.ok) throw new Error(result.error || '导入失败');
   $('import-form').reset(); importJob = ''; $('import-note').textContent = ''; toast('已加入导入任务。生成进度在首页显示，结果在保存记录页查看。');
 }); };
-$('settings-form').onsubmit = event => { event.preventDefault(); submit(event.submitter, async () => { await api('/api/config', { archiveDir: $('archive-dir').value, screenshotScale: Number($('screenshot-scale').value), concurrency: Number($('concurrency').value), showBrowser: $('show-browser').checked }); toast('保存设置已更新。'); }); };
+$('settings-form').onsubmit = event => { event.preventDefault(); submit(event.submitter, async () => { await api('/api/config', { formats:formats.get(), archiveDir: $('archive-dir').value, screenshotScale: Number($('screenshot-scale').value), concurrency: $('concurrency').value, showBrowser: $('show-browser').checked }); toast('保存设置已更新。'); }); };
 $('feishu-form').onsubmit = event => { event.preventDefault(); submit(event.submitter, async () => {
     await api('/api/config', { feishu: { appId: $('app-id').value, appSecret: $('app-secret').value, allowedSenders: $('allowed-senders').value, enabled: $('feishu-enabled').checked, replyResults: $('reply-results').checked } });
   $('app-secret').value = ''; toast('飞书设置已保存，请查看连接状态。');

@@ -6,13 +6,14 @@ async function api(url,data,signal) {
   const response=await fetch(url,{signal,headers:{'Content-Type':'application/json','X-Wx2md-Token':token},...(data!==undefined?{method:'POST',body:JSON.stringify(data)}:{})});
   const value=await response.json(); if(!response.ok)throw new Error(value.error || '查询失败'); return value;
 }
-function fillForm() { form.reset(); for(const key of ['status','site','source','account'])form.elements.namedItem(key).dataset.facetReady=''; for(const [key,value]of query)if(form.elements.namedItem(key))form.elements.namedItem(key).value=value; }
+function fillForm() { form.reset(); for(const key of ['status','site','source','account','author','tag','category'])form.elements.namedItem(key).dataset.facetReady=''; for(const [key,value]of query)if(form.elements.namedItem(key))form.elements.namedItem(key).value=value; }
 function navigate(next,replace=false) { query=next; (replace?history.replaceState:history.pushState).call(history,null,'',location.pathname+(query.size?'?'+query:'')); void refresh(); }
 function move(page) { const next=new URLSearchParams(query); next.set('page',page); navigate(next); }
 function facetOptions(facets) {
   if(lastFacets===JSON.stringify(facets))return; lastFacets=JSON.stringify(facets);
   for(const [key,rows]of Object.entries(facets)) {
     const select=form.elements.namedItem(key), selected=select.dataset.facetReady ? select.value : query.get(key) || '';
+    if(!select || !rows)continue;
     const first=select.options[0].cloneNode(true); select.replaceChildren(first);
     for(const row of rows){const option=document.createElement('option');option.value=row.value;option.textContent=`${row.label} (${row.count})`;select.append(option);}
     if(selected && !rows.some(row=>row.value===selected)){const option=document.createElement('option');option.value=selected;option.textContent=selected+' (0)';select.append(option);}
@@ -24,6 +25,8 @@ async function refresh() {
   try {
     const [records,status]=await Promise.all([api('/api/jobs?'+query,undefined,controller.signal),api('/api/status',undefined,controller.signal)]);
     if(current!==sequence)return; result=records; facetOptions(records.facets);
+    $('export-results').href='/transfer.html?'+query+'#export';
+    $('categories').replaceChildren(...(records.facets.category||[]).map(r=>new Option(r.value,r.value)));
     // A completion or retry may reduce the last page; keep navigation truthful.
     if(Number(query.get('page') || 1)!==records.page){query.set('page',records.page);history.replaceState(null,'',location.pathname+'?'+query);}
     $('service-text').textContent=`共 ${records.total} 条记录 · ${status.worker.active} 篇正在保存 · ${status.stats.pending || 0} 篇等待`;

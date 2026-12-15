@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import os from 'node:os';
@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { launchBrowser } from '../src/browser.mjs';
 import { receiveImport, readBrowserImport, MAX_IMPORT_BYTES } from '../src/browser-import.mjs';
 import { archiveArticle } from '../src/archive.mjs';
+import { inspectReceiptJob } from '../src/feishu-receipts.mjs';
 import { Store } from '../src/store.mjs';
 
 const source='https://mp.weixin.qq.com/s/browser-import-fixture';
@@ -54,6 +55,14 @@ test('内嵌 HTML 导入；阻止错误链接、验证页和本地文件资源',
     const descriptor=await receiveImport([Buffer.from(sourceHtml)],'内嵌.html',f.directory);
     const result=await archiveArticle({id:randomUUID(),url:source,metadata:{browser_import:descriptor}},{archiveDir:path.join(f.temp,'archives'),screenshotScale:1},()=>{},{importDirectory:f.directory});
     assert.equal(result.status,'completed',JSON.stringify({warnings:result.metadata.warnings,failed:result.metadata.failed_resources}));assert.equal(result.metadata.offline_check.missingImages,0);assert.equal((await readFile(path.join(result.outputDir,'images/001.gif'))).equals(gif),true);
+    assert.equal(result.metadata.screenshots.length,0);
+    assert.deepEqual(Object.keys(result.metadata.file_names).sort(),['html','markdown','metadata']);
+    for (const [formats,expected] of [['light',['images','markdown','metadata']],[['desktop'],['desktop']],[['html'],['html']]]) {
+      const custom=await archiveArticle({id:randomUUID(),url:source,metadata:{browser_import:descriptor}},
+        {archiveDir:path.join(f.temp,'archives'),formats,screenshotScale:1},()=>{},{importDirectory:f.directory});
+      assert.deepEqual((await readdir(custom.outputDir)).sort(),expected.map(k=>custom.metadata.file_names[k]||k).sort());
+      assert.equal((await inspectReceiptJob({...custom,output_dir:custom.outputDir})).resultStatus,'completed');
+    }
     browser=await launchBrowser();await assert.rejects(readBrowserImport(browser,descriptor,'https://mp.weixin.qq.com/s/different',f.directory),/文章地址与填写的链接不同/);
     const localPath=path.join(f.temp,'private.gif');await writeFile(localPath,gif);
     const unsafe=await receiveImport([Buffer.from(html(pathToFileURL(localPath).href))],'local.html',f.directory);

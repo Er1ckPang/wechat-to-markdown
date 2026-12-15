@@ -55,7 +55,7 @@ def stage_runtime(app, offline=False):
     if actual != BROWSER:
         raise ValueError(f"Unexpected playwright-core {actual}")
     subprocess.run(["node", "--no-warnings", "--input-type=module", "-e",
-                    "import './src/archive.mjs'; import './src/feishu.mjs'; import './src/store.mjs'"],
+                    "import './src/archive.mjs'; import './src/feishu.mjs'; import './src/store.mjs'; import './src/tools.mjs'"],
                    cwd=app, check=True)
     # Docker can bind these paths below the read-only /app mount.
     for name in ("archives", "data", "logs"):
@@ -97,18 +97,18 @@ def compose(online):
 """)
 
 
-def create_zip(out, app, image_tar=None):
+def create_zip(out, app, image_tar=None, slim=False):
     online = image_tar is None
-    name = f"wx2md-fnos-v{PKG['releaseVersion']}-" + ("online" if online else "amd64")
+    name = f"wx2md-fnos-v{PKG['releaseVersion']}-" + ("online" if online else "slim-amd64" if slim else "amd64")
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         root = Path(tmp) / name
         root.mkdir()
         for file in ("deploy/fnos/PLAYWRIGHT-LICENSE.txt", "deploy/fnos/seccomp.json",
-                     "public", "FNOS_GUIDE.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "licenses"):
+                     "public", "FNOS_GUIDE.md", "UPDATE_GUIDE.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "licenses"):
             copy(ROOT / file, root / file)
         for file in ("prepare.sh", "check.sh"):
             (root / file).write_text((DEPLOY / file).read_text(encoding="utf8"), encoding="utf8", newline="\n")
-        (root / "docker-compose.yml").write_text(compose(online), encoding="utf8", newline="\n")
+        (root / "docker-compose.yml").write_text(compose(online).replace(IMAGE, IMAGE+"-slim") if slim else compose(online), encoding="utf8", newline="\n")
         mode = "在线版，保留 app 文件夹，只拉取微软官方镜像。" if online else (
             "Intel / AMD 离线版，请先导入 " + image_tar.name + "。")
         (root / "先读我.txt").write_text(
@@ -116,7 +116,7 @@ def create_zip(out, app, image_tar=None):
             "请勿将飞书 App Secret 写进 Compose。请勿同时运行两份接收同一飞书应用消息的服务。\n",
             encoding="utf-8-sig")
         result = out / (name + ".zip")
-        with zipfile.ZipFile(result, "x", zipfile.ZIP_DEFLATED, compresslevel=2) as z:
+        with zipfile.ZipFile(result, "x", zipfile.ZIP_DEFLATED, compresslevel=6 if slim else 2) as z:
             for f in sorted(root.rglob("*")):
                 z.write(f, f.relative_to(root.parent).as_posix())
             if online:

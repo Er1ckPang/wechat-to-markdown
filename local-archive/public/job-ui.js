@@ -1,4 +1,4 @@
-const statusNames = { pending: '等待保存', processing: '正在保存', completed: '保存完成', partial: '已保存 · 有提示', invalid: '链接已失效', failed: '保存失败', needs_manual: '需要人工确认' };
+const statusNames = { draft:'未启动归档', pending: '排队中', processing: '正在保存', completed: '已归档', partial: '已归档 · 有提示', invalid: '链接已失效', failed: '保存失败', needs_manual: '需要人工确认' };
 function element(tag, text, className) { const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e; }
 export function renderJobs(jobs, { container, count, empty, nasMode = false, api, refresh, onError }) {
   const actionButton = (text, callback) => { const button = element('button', text); button.type = 'button'; button.onclick = async () => { button.disabled = true; try { await callback(); await refresh(); } catch (error) { onError(error.message); } finally { button.disabled = false; } }; return button; };
@@ -12,6 +12,13 @@ export function renderJobs(jobs, { container, count, empty, nasMode = false, api
     header.append(element('span', statusNames[job.status] || job.status, 'badge ' + stateClass)); card.append(header);
     const source = { manual: '手动保存', feishu: '飞书消息', 'message-test': '消息入口测试', 'user-example': '示例文章', 'browser-import':'普通浏览器导入' }[job.source] || job.source;
     card.append(element('div', `${new Date(job.created_at).toLocaleString('zh-CN')} · ${source}${job.metadata?.site_name ? ' · ' + job.metadata.site_name : ''}${job.metadata?.account ? ' · ' + job.metadata.account : ''}${job.metadata?.tool_version ? ' · v' + job.metadata.tool_version : job.metadata?.format_version ? ' · 旧版归档' : ''}`, 'job-meta'));
+    if (job.category || job.tags?.length || job.metadata?.author) {
+      const labels=element('div','','article-labels');
+      if(job.metadata?.author && job.metadata.author!==job.metadata.account)labels.append(element('span',job.metadata.author));
+      if(job.category)labels.append(element('span',job.category,'group-chip'));
+      for(const tag of job.tags||[])labels.append(element('span','# '+tag));
+      card.append(labels);
+    }
     if (job.metadata?.migrations?.length) {
       const verification = nasMode ? '已找到迁移后的新文章；可在普通浏览器正常打开后导入。' : '已找到迁移后的新文章；可在普通浏览器正常打开后导入，或稍后完成采集浏览器验证。';
       const note = element('p', job.output_dir && ['completed','partial'].includes(job.status) ? job.metadata.browser_import ? '公众号已迁移，已从普通浏览器文件保存新文章。' : '公众号已迁移，已自动转至新链接保存。' : job.metadata.requires_verification ? verification : '公众号已迁移，已找到新链接；请查看当前保存提示。', 'migration-note');
@@ -22,13 +29,18 @@ export function renderJobs(jobs, { container, count, empty, nasMode = false, api
     const actions = element('div', '', 'job-actions');
     if (job.output_dir) {
       if (job.metadata?.format_version >= 4) {
-        const names = job.metadata.file_names;
+        const names = job.metadata.file_names || {};
+        if(names.html){
+          const convert=element('a','生成长图');convert.href='/screenshots.html?job='+job.id;actions.append(convert);
+        }
         for (const [name,text] of [[names.markdown,'MD 文件'],[names.html,'内嵌 HTML'],[names.metadata,'保存信息']]) {
+          if(!name)continue;
           const a = element('a',text + ' ↗'); a.href = `/files/${job.id}/${encodeURIComponent(name)}`; a.target = '_blank'; a.rel = 'noopener';
           if (name === names.markdown) a.download = name;
           actions.append(a);
         }
         for (const [profile,label] of [['mobile','手机长图'],['desktop','电脑长图']]) {
+          if(!names[profile])continue;
           const a = element('a',label + ' ↗'); a.href = `/view/${job.id}/${profile}`; a.target = '_blank'; a.rel = 'noopener'; actions.append(a);
         }
       } else {
@@ -40,13 +52,29 @@ export function renderJobs(jobs, { container, count, empty, nasMode = false, api
       }
       if (!nasMode) actions.append(actionButton('打开文件夹', () => api(`/api/jobs/${job.id}/folder`, {})));
     }
+    if(document.getElementById('filters')){
+      const button=element('button','分类与标签');button.type='button';
+      button.onclick=()=>{
+        const d=document.getElementById('edit-labels');
+        d.querySelector('h2').textContent=job.title||'分类与标签';
+        const group=d.querySelector('[name=category]'),tags=d.querySelector('[name=tags]');
+        group.value=job.category||'';tags.value=(job.tags||[]).join('，');
+        d.querySelector('form').onsubmit=async event=>{
+          event.preventDefault();
+          try{await api('/api/jobs/'+job.id+'/labels',{category:group.value,tags:tags.value});d.close();await refresh();}
+          catch(e){d.querySelector('p').textContent=e.message;}
+        };
+        d.querySelector('p').textContent='';d.querySelector('[type=button]').onclick=()=>d.close();d.showModal();
+      };
+      actions.append(button);
+    }
     if (!nasMode && ['needs_manual','failed'].includes(job.status) && job.metadata?.requires_verification) {
       actions.append(actionButton('打开浏览器验证并继续保存', () => api(`/api/jobs/${job.id}/verify`, {})));
     }
     if (['needs_manual','failed'].includes(job.status)) {
       const imported = element('a','从普通浏览器导入'); imported.href = `/?importJob=${job.id}#browser-import`; actions.append(imported);
     }
-    if (!['pending', 'processing'].includes(job.status)) actions.append(actionButton('重新保存', () => api(`/api/jobs/${job.id}/retry`, {})));
+    if (!['pending', 'processing'].includes(job.status)) actions.append(actionButton(job.status==='draft'?'启动归档':'重新保存', () => api(`/api/jobs/${job.id}/retry`, {})));
     const sourceLink = element('a', '原文 ↗'); sourceLink.href = job.url; sourceLink.target = '_blank'; sourceLink.rel = 'noopener'; actions.append(sourceLink); card.append(actions);
     if (job.metadata?.warnings?.length) {
       const details = element('details'); details.append(element('summary', `查看 ${job.metadata.warnings.length} 项保存提示`));

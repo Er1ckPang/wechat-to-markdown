@@ -1,89 +1,54 @@
-在线文章本地保存 / wx2md Local 1.5.1.p · 2026-12-15
+# 在线文章本地保存 · wx2md Local v1.6.0.p
 
-飞牛 NAS 使用 Docker Compose。部署、切换飞书与备份步骤见 FNOS_GUIDE.md，
-或用浏览器打开 public/fnos-guide.html。
+## 简介
 
-当前电脑：双击本目录“启动工具.cmd”，访问 http://127.0.0.1:17880。
-完整手动使用、文件说明、飞书配置和升级步骤见 public/guide.html。
-页面底部显示实际运行版本，“保存设置”显示运行目录；/health 也可核对。
+把网页文章存入自己控制的目录。Windows 和 macOS 可以在本机运行，飞牛 NAS 可通过 Docker 常驻。粘贴文章链接，或向自己的飞书机器人发送消息，服务会记录处理进度和每篇文章的实际结果。
 
-每篇五个标题命名文件，加一个 images/ 图片目录：
-  文章标题.md              可编辑正文，图片使用 images/001.jpg 等本地相对路径
-  文章标题.html            选中正文与样式，图片内嵌，独立离线阅读
-  文章标题_手机.png        432×768（9:16）阅读窗口排版后的无损整篇长图
-  文章标题_电脑.png        1280×720（16:9）窗口排版，裁掉文章栏外空白
-  文章标题_metadata.json   来源、版本、文件名、两种截图参数、校验和检查
-标题中的非法字符会替换，过长标题会缩短；完整标题保存在正文和 JSON。
-images/ 保存 MD 使用的原始图片字节，重复图片复用编号文件。
-移动或备份 MD 时，请连同 images/ 一起移动；HTML 独立携带。
-不生成其他 HTML 副本或辅助阅读页文件。
+## 支持的功能和网站
 
-长图比例指阅读窗口，最终高度由文章长度决定。默认按 3 倍设备像素采集，
-PNG 不做二次缩放或有损压缩，原图片不重新编码。两种长图各一张；
-宽表格在各自阅读宽度内换行，保留全部列，原 HTML 保留原表格方式。
-从离线 HTML 逐屏采集，去除悬浮作者栏，按实际滚动位置裁剪重叠，
-验证上下接缝后流式无损编码。超出单张 50 万像素行会明确失败。
-记录中的长图阅读页面由服务临时生成，不写入归档目录。
-HTML 点击图片可用纯 CSS 打开原始尺寸并下载，不需要执行脚本。
-MD 保留 LaTeX、原生标题、普通 GFM 表格和复杂 HTML 表格，
-阅读器需要支持本地图片路径、数学公式和内嵌 HTML。原样式以 HTML 为准。
-图片保存失败会保留原链接并记录提示；该情况不算完整离线。
+| 网站 | 支持的链接 |
+| --- | --- |
+| 微信公众号 | 单篇图文、可访问的迁移文章 |
+| 知乎 | 专栏文章、具体回答 |
+| CSDN、博客园 | 单篇博客 |
+| 其他公网网页 | 有可识别正文的文章页，按实际页面结构提取 |
 
-飞书官方长连接接收授权单聊文字／富文本链接，保存结束后回复每篇真实结果。
-回执核验本地文件及校验值；发送失败独立重试，重启继续未送达分段。
-需增加 im:message:send_as_bot 权限并发布应用新版本，详见 FEISHU_RECEIPTS_GUIDE.md。
-凭据直接填本地页面，本机需要开机联网。模拟接口及真实浏览器链路通过；实际账号投递需验收。
-Mac：支持 macOS 14+ 的 Apple Silicon 与 Intel 64 位。
-首次安装 Node.js 24 LTS，然后运行 install-mac.command；以后运行 start-mac.command。
-检查用 doctor-mac.command，停止用 stop-mac.command。详细步骤见 MAC_GUIDE.md 或 public/mac-guide.html。
-原生自动测试以 GitHub Actions 的结果为准；用户 Mac 的网络与账号权限需实机验收。微信个人聊天监听未启用。
+- 一次最多提交 100 个不同链接，支持多篇并发、重复检测、失效提示、稍后归档和失败重试。
+- 新安装默认自动选择并发。Windows 和 Mac 自动同时保存 1–3 篇，飞牛为 1–2 篇。手动仍可设为 1–4 篇。设置页显示当前上限、处理器负载和可用内存。升级后保留原来的手动设置，选择“自动”并保存即可启用。
+- 轻量保存 Markdown、images 下的原图和标题命名的 metadata.json。标准模式默认再保存图片内嵌 HTML。完整模式再保存手机、电脑无损 PNG。六项均可单独勾选。
+- 单独的长图页可从文章库、本地 HTML 或在线文章生成 PNG。断网转换需要完整的内嵌资源。Markdown 侧重可编辑的内容结构，原排版请看 HTML。
+- 文章管理可按平台、公众号、作者、入队日期、状态、分组与标签筛选。支持按当前筛选结果导出 ZIP，或从 v1.4.0.p 起的旧版目录以及迁移 ZIP 去重导入。
+- 飞书通过出站长连接工作，服务需保持在线。网站要求登录、验证或付费时需要自行取得正常访问权限。可导入普通浏览器保存的 MHTML 或 SingleFile HTML。
 
-v1.4.0.p 历史切换记录：
-  更新前服务为 1.3.0.p，本次切换后为 1.4.0.p，使用独立版本目录。
-  历史开发目录压缩归档，文章与设置迁入当前版本；本机已经停旧版后复制设置和任务库。
-  旧记录的归档路径已迁移到当前版本，新文章默认写入本目录 archives/。
-  已保存文件不会自动改写，点“重新保存”才生成 MD 本地图片格式。
-  关闭页面不会停止后台。切换：保存设置→停止本地工具→启动新版→刷新页面。
-  以后升级也解压到新目录；需继承记录则停旧版后复制 data/config.json
-  与 data/jobs.sqlite 到尚未启动的新版 data/，不要覆盖新版已有数据。
-  复制的配置可能指向旧保存目录，按需要在新版设置中调整。
-  页面刷新不能升级后台；启动器会拒绝复用别的目录或版本服务。
+## 快速安装
 
-源码：src/、public/、scripts/、vendor/、test/；运行数据：data/、logs/、archives/。
-源码 ZIP 不包含个人运行数据。许可证和参考项目见 THIRD_PARTY_NOTICES.txt。
-参考开源项目：wangshan9870/wechat-to-markdown，wx2md Community v0.3.0（MIT）。
-此本地改造版整体使用 AGPL-3.0-or-later，保留原署名与依赖许可。
-开发：pnpm install --frozen-lockfile --ignore-scripts；pnpm test；pnpm start。
-独立环境需 Node.js 22.13+（建议 24 LTS）与 Edge/Chrome。
+### Windows 和 macOS
 
-新增网站：知乎专栏／具体回答、CSDN、博客园及可识别的普通文章网页。
-手动和飞书消息均可混合网站链接；范围与访问限制见 SITES_GUIDE.md / public/sites-guide.html。
-HTTP 403、登录／付费限制和验证页面显示需要人工确认，不保存错误页。
-其他站点的目录按网站／作者／文章组织；公众号旧目录保持可读。
+安装 [Node.js 24 LTS](https://nodejs.org/)。从 GitHub 下载本版本源码后进入 `local-archive`。桌面发行包直接进入解压目录。
 
-新增：每次最多100篇；并发1–4篇（默认2），同网站最多2篇，长图逐篇生成。
-删除／过期／下架显示失效提醒；迁移自动跟随微信新链接，验证仍需人工。
-宽公式SVG等比例缩放，代码嵌套换行，等待排版稳定后生成长图。
-失败详情在本地任务记录，新增结构化日志在 logs/failures.jsonl。
+- Windows 双击 `启动工具.cmd`，默认使用 Edge 或 Chrome。首次使用源码可先运行 `npx --yes pnpm@11.19.0 install --frozen-lockfile --ignore-scripts`。
+- macOS 14 及以上在终端执行 `bash install-mac.command`，以后执行 `bash start-mac.command`。关停用 `bash stop-mac.command`。
+- 打开 [本机管理页](http://127.0.0.1:17880/)。已有其他版本使用该端口时先在原页面停止服务。详情见 [Mac 指南](MAC_GUIDE.md) 和 [飞书配置](FEISHU_RECEIPTS_GUIDE.md)。
 
-保存记录页：
-  首页仅显示摘要及当前活跃任务（最多12条）。
-  点击“保存记录”查看全部历史；按分类、状态、网站、公众号/作者、
-  消息来源、入队日期、标题/作者/链接关键词筛选，可组合并排序。
-  每页20/50/100条，可翻页及跳转；筛选后最多查看10000条结果。
-  其余数据仍保留；缩小筛选可以找到默认前10000条以外的文章。
-  长图中动图固定第一帧；MD与HTML仍保留原始动图。
+### 飞牛 fnOS · Intel / AMD x86-64
 
-微信“去验证”超时备用方式：
-  在日常 Edge/Chrome 正常打开文章并滚动加载图片，保存 MHTML 单个文件；
-  没有该选项时，用 SingleFile 扩展保存内嵌 HTML。
-  首页“从普通浏览器导入”填实际文章链接并选择单文件（最多64MB）。
-  后台生成同样五个文件和 images/，不再访问微信验证服务。
-  失败记录的导入入口可继续原任务；迁移文章用记录中的新链接。
-  普通完整网页的 HTML＋资源文件夹不支持；普通浏览器也打不开时，
-  先解决网站访问问题。导入副本仅在私有 data/browser-imports/ 保留供重试。
+离线包解压到 NAS 本地磁盘，在项目目录内以日常账号执行以下命令。Compose 项目名为 `wx2md-nas`。
 
-SingleFile 详细设置见 SINGLEFILE_GUIDE.md / public/singlefile-guide.html。
-  格式选 HTML，开启滚动内容保存；不阻止图片、样式表和字体。
-  图片缩小系数设为1，保存后先断网检查正文和图片，再导入工具。
-  MHTML 的图片地址片段、延迟图片及内置样式已修复，已有导入可重新保存。
+```sh
+sh prepare.sh
+docker load -i wx2md-local-1.6.0-p-slim-amd64.tar
+docker compose up -d --no-build --pull never
+sh check.sh
+```
+
+在电脑执行准备脚本输出的 SSH 隧道命令，打开 [NAS 管理页](http://127.0.0.1:17881/)。管理接口仅通过本机或私有套接字提供。请勿同时让两个服务接收同一飞书应用。
+
+从源码构建时，在 `local-archive` 目录安装好 Node 24、pnpm 11、Python 3.11+。使用 `python deploy/fnos/build-slim.py` 一次生成桌面、增量和飞牛离线包。可复用已校验的旧 Slim 层。首次没有缓存时还需 Docker 和联网下载配套环境。见 [飞牛安装](FNOS_GUIDE.md) 与 [迁移、升级和回退](UPDATE_GUIDE.md)。
+
+## License
+
+原浏览器扩展采用 [MIT](../LICENSE)。本地归档服务使用 SingleFile Core，采用 [AGPL-3.0-or-later](LICENSE)。依赖及其许可见 [第三方声明](THIRD_PARTY_NOTICES.txt)。
+
+## 致谢
+
+感谢 [望山（wangshan9870）](https://github.com/wangshan9870) 开源 [WeChat to Markdown 原仓库](https://github.com/wangshan9870/wechat-to-markdown)。本项目保留原浏览器扩展，在独立目录中开发本地归档服务。感谢 [SingleFile](https://github.com/gildas-lormeau/SingleFile)、[Playwright](https://github.com/microsoft/playwright)、[Turndown](https://github.com/mixmark-io/turndown) 及其他开源项目。

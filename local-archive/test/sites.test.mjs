@@ -118,7 +118,7 @@ test('多站点完整归档：本地 MD 原图、纯正文内嵌 HTML、双无�
   try {
     const sites = { csdn: articleSite(urls[3]), cnblogs: articleSite(urls[4]), 'zhihu-post': articleSite(urls[1]), 'zhihu-answer': articleSite(urls[2]), web: articleSite(urls[5]) };
     for (const [key, site] of Object.entries(sites)) await t.test(key, async () => {
-      const result = await archiveArticle({ id: randomUUID(), url: origin + '/' + key, source: 'fixture' }, { archiveDir: temp, screenshotScale: 1 }, () => {}, { fixtureOrigin: origin, site });
+      const result = await archiveArticle({ id: randomUUID(), url: origin + '/' + key, source: 'fixture' }, { archiveDir: temp, formats:'full', screenshotScale: 1 }, () => {}, { fixtureOrigin: origin, site });
       const m = result.metadata, names = m.file_names;
       assert.equal(result.status, 'completed');
       assert.equal(m.site, site.platform); assert.equal(m.article_kind, site.kind); assert.equal(m.author, '测试作者');

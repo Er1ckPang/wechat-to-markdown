@@ -27,26 +27,33 @@ export async function inspectReceiptJob(job) {
   if (!['completed','partial'].includes(job.status)) return result;
   try {
     const names=job.metadata?.file_names;
-    if (!job.output_dir || !names?.metadata) throw new Error('旧保存记录缺少可核验的文件清单，请在本机重新保存。');
+    if (!job.output_dir || (!names?.metadata && !job.metadata?.formats)) throw new Error('旧保存记录缺少可核验的文件清单，请在本机重新保存。');
+    let m=job.metadata;
+    if (names.metadata) {
     const manifestPath=filePath(job.output_dir,names.metadata),manifestStat=await stat(manifestPath);
     if (!manifestStat.isFile() || manifestStat.size>8*1024*1024) throw new Error('元信息文件无效。');
-    const m=JSON.parse(await readFile(manifestPath,'utf8'));
+    m=JSON.parse(await readFile(manifestPath,'utf8'));
+    }
+    const selected = job.metadata.formats;
+    if (selected?.includes('metadata') && !names.metadata) throw new Error('元信息文件缺失。');
     if (!['completed','partial'].includes(m.status) || m.status!==job.status) throw new Error('保存状态与归档元信息不一致。');
     for (const [key,label] of [['markdown','MD'],['html','内嵌 HTML'],['mobile','手机长图'],['desktop','电脑长图']]) {
-      if (m.file_names?.[key]!==names[key]) throw new Error('归档文件清单不一致。');
+      if (selected && !selected.includes(key)) continue;
+      if (!names[key] || m.file_names?.[key]!==names[key]) throw new Error('归档文件清单不一致。');
       result.formats.push(label);
     }
-    const required=[names.markdown,names.html,names.mobile,names.desktop,...(m.image_files || []).map(image=>image.path)];
+    const required=[names.markdown,names.html,names.mobile,names.desktop].filter(Boolean).concat((m.image_files || []).map(image=>image.path));
     for (const name of required) {
       const filename=filePath(job.output_dir,name),info=await stat(filename),expected=m.files?.[name];
       if (!info.isFile() || !info.size || expected?.bytes!==info.size || !/^[a-f0-9]{64}$/.test(expected?.sha256 || '') || await digest(filename)!==expected.sha256) throw new Error('归档文件缺失、已改变或校验失败，请在本机重新保存。');
     }
-    result.formats.push('metadata');
+    if (names.metadata) result.formats.push('metadata');
+    if (selected?.includes('images') && !selected.includes('markdown')) result.formats.push('原图');
     const screenshots=m.screenshot_profiles;
-    if (!screenshots?.mobile?.check.complete || !screenshots?.desktop?.check.complete) throw new Error('两种长图的完整性尚未确认。');
-    if (!m.offline_check?.bodyPresent) throw new Error('离线 HTML 正文尚未确认。');
+    if ((names.mobile && !screenshots?.mobile?.check?.complete) || (names.desktop && !screenshots?.desktop?.check?.complete)) throw new Error('所选长图的完整性尚未确认。');
+    if (names.html && !m.offline_check?.bodyPresent) throw new Error('离线 HTML 正文尚未确认。');
     result.warnings=(m.warnings || []).map(w=>text(w));
-    if (m.offline_check.missingImages || m.offline_check.remoteImages || m.offline_check.remoteStylesheets || m.failed_images?.length || m.failed_resources?.length) {
+    if (m.offline_check?.missingImages || m.offline_check?.remoteImages || m.offline_check?.remoteStylesheets || m.failed_images?.length || m.failed_resources?.length) {
       result.resultStatus='partial';
       if (!result.warnings.length) result.warnings.push('存在未保存的图片或页面资源，请查看本机 metadata。');
     }

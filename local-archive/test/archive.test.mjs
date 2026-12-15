@@ -24,7 +24,7 @@ test('真实浏览器归档：五个标题命名文件加images目录，MD本地
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   try {
-    const result = await archiveArticle({ id: randomUUID(), url: origin + '/s/test', source: 'fixture' }, { archiveDir: temp, width: 430 }, () => {}, { fixtureOrigin: origin });
+    const result = await archiveArticle({ id: randomUUID(), url: origin + '/s/test', source: 'fixture' }, { archiveDir: temp, formats: 'full', width: 430 }, () => {}, { fixtureOrigin: origin });
     const names = result.metadata.file_names;
     assert.deepEqual((await readdir(result.outputDir)).sort(), [...Object.values(names),'images'].sort());
     assert.ok(Object.values(names).every(name => name.startsWith('归档测试文章')));
@@ -88,14 +88,14 @@ test('真实浏览器归档：五个标题命名文件加images目录，MD本地
     assert.equal(result.metadata.offline_check.missingImages, 0);
     assert.equal(result.metadata.offline_check.images, 2);
     assert.equal(result.status, 'completed');
-    const partial = await archiveArticle({ id: randomUUID(), url: origin + '/s/broken', source: 'fixture' }, { archiveDir: temp, width: 430 }, () => {}, { fixtureOrigin: origin });
+    const partial = await archiveArticle({ id: randomUUID(), url: origin + '/s/broken', source: 'fixture' }, { archiveDir: temp, formats: 'full', width: 430 }, () => {}, { fixtureOrigin: origin });
     assert.equal(partial.status, 'partial');
     assert.equal(partial.metadata.failed_images.length, 1);
     assert.match(partial.metadata.failed_images[0].reason, /不是可识别的图片/);
     assert.ok(partial.metadata.warnings.length);
     const partialMd = await readFile(path.join(partial.outputDir, partial.metadata.file_names.markdown), 'utf8');
     assert.ok(partialMd.includes(origin + '/fake.png'));
-    const tall = await archiveArticle({ id: randomUUID(), url: origin + '/s/tall', source: 'fixture' }, { archiveDir: temp, width: 430 }, () => {}, { fixtureOrigin: origin });
+    const tall = await archiveArticle({ id: randomUUID(), url: origin + '/s/tall', source: 'fixture' }, { archiveDir: temp, formats: 'full', width: 430 }, () => {}, { fixtureOrigin: origin });
     assert.equal(tall.metadata.screenshots.length,2);
     assert.ok(tall.metadata.screenshots.every(name => tall.metadata.files[name].height > 105000));
     assert.equal((await readdir(tall.outputDir)).length,6);

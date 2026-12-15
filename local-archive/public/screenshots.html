@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>HTML 转无损长图 · wx2md</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <a href="/" class="brand"
+          ><span class="brand-mark">文</span><span>在线文章本地保存<small>wx2md Local</small></span></a
+        >
+        <div class="header-actions">
+          <a href="/">首页</a><a href="/records.html">文章管理</a><a href="/transfer.html">导入导出</a>
+        </div>
+      </header>
+      <main class="tool-main">
+        <section class="hero records-hero">
+          <p class="eyebrow">独立转换工具</p>
+          <h1>HTML 转无损长图</h1>
+          <p class="intro">从已保存的 HTML 离线生成长图，或直接输入在线文章链接。原归档不会改变。</p>
+        </section>
+        <div class="card">
+          <form id="convert" class="form-grid">
+            <label class="wide"
+              >来源<select id="origin">
+                <option value="upload">本地内嵌 HTML</option>
+                <option value="link">在线文章链接</option>
+                <option value="job" hidden>文章库中的 HTML</option>
+              </select></label
+            >
+            <label class="wide" id="file-box"
+              >选择 HTML 文件<input type="file" id="html" accept=".html,.htm"
+            /></label>
+            <label class="wide" id="url-box" hidden
+              >文章地址<input type="url" id="link" placeholder="https://…"
+            /></label>
+            <p class="wide note" id="source" hidden></p>
+            <div>
+              <strong>阅读窗口</strong
+              ><label class="check"><input id="mobile" type="checkbox" checked />手机 · 432 × 768</label
+              ><label class="check"><input id="desktop" type="checkbox" checked />电脑 · 1280 × 720</label>
+            </div>
+            <label
+              >像素倍率<select id="scale">
+                <option value="1">1 倍</option>
+                <option value="2">2 倍</option>
+                <option value="3" selected>3 倍</option>
+                <option value="4">4 倍</option>
+              </select></label
+            >
+            <div class="wide"><button class="primary">生成无损 PNG</button></div>
+          </form>
+        </div>
+        <p class="note">
+          本地文件上限 128
+          MB，渲染时禁止网页脚本及外部请求。在线模式需联网并能直接访问正文。缺失的资源无法通过截图恢复。单图最多 50
+          万像素行。
+        </p>
+        <section id="result" class="card" aria-live="polite" hidden>
+          <h2 id="progress"></h2>
+          <div id="details"></div>
+        </section>
+      </main>
+      <footer>生成的下载链接保留 1 小时，关闭服务后失效。请保持页面打开，直至任务结束。</footer>
+    </div>
+    <script type="module" src="/tools.js"></script>
+  </body>
+</html>

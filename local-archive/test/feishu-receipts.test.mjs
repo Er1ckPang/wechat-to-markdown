@@ -18,7 +18,7 @@ const event=(id,links,sender='ou_fixture')=>({sender:{sender_type:'user',sender_
 async function until(check) {const end=Date.now()+90000;while(!check()){if(Date.now()>end)throw Error('等待测试结果超时');await new Promise(r=>setTimeout(r,10));}}
 async function fixture(t) {
   const temp=await mkdtemp(path.join(os.tmpdir(),'wx2md-receipts-')),file=path.join(temp,'jobs.sqlite');
-  const f={temp,file,store:new Store(file),senders:[],workers:[],config:{archiveDir:path.join(temp,'archives'),screenshotScale:1,concurrency:2,feishu:{enabled:true,replyResults:true,appId:'cli_fixture_'+randomUUID(),appSecret:'fixture-secret-not-real',allowedSenders:[]}}};
+  const f={temp,file,store:new Store(file),senders:[],workers:[],config:{formats:'full',archiveDir:path.join(temp,'archives'),screenshotScale:1,concurrency:2,feishu:{enabled:true,replyResults:true,appId:'cli_fixture_'+randomUUID(),appSecret:'fixture-secret-not-real',allowedSenders:[]}}};
   t.after(async()=>{for(const w of f.workers)w.stop();for(const s of f.senders)await s.stop();f.store.close();assert.equal(path.dirname(temp),os.tmpdir());assert.ok(path.basename(temp).startsWith('wx2md-receipts-'));await rm(temp,{recursive:true,force:true});});
   return f;
 }

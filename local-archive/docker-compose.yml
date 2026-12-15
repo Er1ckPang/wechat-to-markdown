@@ -1,7 +1,7 @@
 name: wx2md-nas
 services:
   wx2md:
-    image: wx2md-local:1.5.1-p
+    image: wx2md-local:1.6.0-p
     pull_policy: never
     user: "${WX2MD_UID:?Set the NAS user UID in .env}:${WX2MD_GID:?Set the NAS user GID in .env}"
     init: true

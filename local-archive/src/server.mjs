@@ -1,3 +1,5 @@
+import { formats } from './formats.mjs';
+import { toolbox } from './tools.mjs';
 import http from 'node:http';
 import { mkdir, readFile, writeFile, rename, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
@@ -10,7 +12,7 @@ import { Worker } from './worker.mjs';
 import { FeishuReceiver } from './feishu.mjs';
 import { extractArticleUrls } from './urls.mjs';
 import { screenshotViewer } from './html.mjs';
-import { validateBatch, concurrency, DEFAULT_CONCURRENCY, MAX_BATCH_SIZE } from './limits.mjs';
+import { validateBatch, concurrency, MAX_BATCH_SIZE } from './limits.mjs';
 import { receiveImport, removeImport } from './browser-import.mjs';
 import { FeishuReceipts } from './feishu-receipts.mjs';
 import { prepareNasSocket } from './nas.mjs';
@@ -24,7 +26,7 @@ const nasMode = process.env.WX2MD_NAS === '1';
 const socketPath = nasMode ? await prepareNasSocket(root) : null;
 if (nasMode) process.umask(0o077);
 await mkdir(dataDir, { recursive: true });
-const defaults = { archiveDir: path.join(root, 'archives'), screenshotScale: 3, browser: 'auto', showBrowser: false, concurrency: nasMode ? 1 : DEFAULT_CONCURRENCY,
+const defaults = { formats:formats(), archiveDir: path.join(root, 'archives'), screenshotScale: 3, browser: 'auto', showBrowser: false, concurrency: 'auto',
   feishu: { enabled: false, appId: '', appSecret: '', allowedSenders: [], replyResults: true } };
 let config;
 try { const raw = JSON.parse(await readFile(configFile, 'utf8')); config = { ...defaults, ...raw, feishu: { ...defaults.feishu, ...raw.feishu } }; }
@@ -68,6 +70,7 @@ async function serveFile(res, filename, archive = false) {
   createReadStream(filename).on('error', () => res.destroy()).pipe(res);
 }
 
+const tools=await toolbox({store,worker,dataDir,json,body});
 const server = http.createServer(async (req, res) => {
   try {
     if (req.headers.host !== `127.0.0.1:${port}`) return json(res, 403, { error: '请使用本机 127.0.0.1 地址。' });
@@ -78,6 +81,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/health') return json(res, 200, { app: 'wx2md-local', version, root, ...(nasMode ? { nasMode } : {}) });
     if (req.method === 'GET' && pathname === '/api/session') return json(res, 200, { token });
     if (pathname.startsWith('/api/') && !authorized(req)) return json(res, 403, { error: '页面连接已过期，请刷新。' });
+    if (req.method==='GET' && pathname.startsWith('/download/')) return await tools.download(pathname.slice(10),res);
+    if (pathname.startsWith('/api/tools/')) return await tools.handle(req,res,url,config);
     if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
     if (req.method === 'GET' && pathname === '/api/jobs') return json(res, 200, store.records(Object.fromEntries(url.searchParams)));
     const jobDetail = /^\/api\/jobs\/([a-f0-9-]+)$/.exec(pathname);
@@ -97,7 +102,7 @@ const server = http.createServer(async (req, res) => {
       const urls = extractArticleUrls(input.text || input.url || '');
       if (!urls.length) throw new Error('没有找到可保存的文章链接。支持公众号、知乎专栏或回答、CSDN、博客园和普通文章网页。');
       validateBatch(urls);
-      const results = store.enqueueBatch(urls, !!input.force);
+      const results = store.enqueueBatch(urls, !!input.force, input.draft===true);
       worker.kick(); return json(res, 202, { results });
     }
     if (req.method === 'POST' && pathname === '/api/simulate-message') {
@@ -111,9 +116,10 @@ const server = http.createServer(async (req, res) => {
       const input = await body(req);
       const next = structuredClone(config);
       if (!nasMode && typeof input.archiveDir === 'string' && input.archiveDir.trim()) next.archiveDir = path.resolve(input.archiveDir.trim());
+      if (input.formats !== undefined) next.formats=formats(input.formats);
       if (input.screenshotScale !== undefined) { const scale = Number(input.screenshotScale); if (![1, 2, 3, 4].includes(scale)) throw new Error('请选择 1 至 4 倍截图清晰度。'); next.screenshotScale = scale; }
       if (!nasMode && input.showBrowser !== undefined) next.showBrowser = !!input.showBrowser;
-      if (input.concurrency !== undefined) next.concurrency = concurrency(input.concurrency);
+      if (input.concurrency !== undefined) next.concurrency = input.concurrency==='auto' ? 'auto' : concurrency(input.concurrency);
       if (input.feishu) {
         next.feishu.enabled = !!input.feishu.enabled;
         if (input.feishu.replyResults !== undefined) next.feishu.replyResults = !!input.feishu.replyResults;
@@ -134,11 +140,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && pathname === '/api/feishu/reconnect') { receiver.start();receipts.retry();return json(res, 200, feishuStatus()); }
     if (req.method === 'POST' && pathname === '/api/feishu/receipts/retry') {receipts.retry();return json(res,200,receipts.status());}
-    const jobAction = /^\/api\/jobs\/([a-f0-9-]+)\/(retry|verify|folder)$/.exec(pathname);
+    const jobAction = /^\/api\/jobs\/([a-f0-9-]+)\/(retry|verify|folder|labels)$/.exec(pathname);
     if (req.method === 'POST' && jobAction) {
       if (nasMode && jobAction[2] === 'verify') return json(res, 409, { error: '请在日常浏览器打开正文，保存单个网页后从保存记录导入。' });
       if (nasMode && jobAction[2] === 'folder') return json(res, 409, { error: '请在飞牛文件管理中查看部署目录下的 archives/。' });
       const job = store.get(jobAction[1]); if (!job) throw new Error('任务不存在。');
+      if(jobAction[2]==='labels')return json(res,200,store.classify(job.id,await body(req)));
       if (['retry','verify'].includes(jobAction[2])) { const result = store.retry(job.id, { verification:jobAction[2] === 'verify' }); worker.kick(); return json(res, 202, result); }
       if (!job.output_dir) throw new Error('任务尚未生成文件。');
       openFolder(job.output_dir); return json(res, 200, { ok: true });
@@ -149,7 +156,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && pathname === '/api/stop') {
       if (nasMode) return json(res, 409, { error: '请通过飞牛 Docker 项目停止容器。' });
-      if (worker.busy) return json(res, 409, { error: '正在保存文章，请等待完成后再停止。' });
+      if (worker.busy || tools.busy) return json(res, 409, { error: '正在保存文章，请等待完成后再停止。' });
       json(res, 200, { ok: true }); setTimeout(shutdown, 250); return;
     }
     const viewerPath = /^\/view\/([a-f0-9-]+)\/(mobile|desktop)$/.exec(pathname);
@@ -173,7 +180,7 @@ const server = http.createServer(async (req, res) => {
       if (!namedOutput && !localImage && !(legacyOutput && /^(?:article\.md|markdown\.html|original(?:-singlefile)?\.html|images\.html|screenshots\.html|original(?:-\d{3})?\.png|metadata\.json|images\/\d+\.(?:png|jpg|webp|gif|svg|avif|bmp))$/.test(relative))) return json(res, 404, { error: '文件不存在。' });
       return await serveFile(res, path.join(job.output_dir, relative), true);
     }
-    if (req.method === 'GET' && ['/', '/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html', '/fnos-guide.html'].includes(pathname)) {
+    if (req.method === 'GET' && ['/', '/formats.js','/tools.js','/screenshots.html','/transfer.html','/update-guide.html','/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html', '/fnos-guide.html'].includes(pathname)) {
       return await serveFile(res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
     }
     return json(res, 404, { error: '地址不存在。' });
@@ -182,6 +189,7 @@ const server = http.createServer(async (req, res) => {
     else res.destroy();
   }
 });
+server.requestTimeout=2*60*60*1000;
 let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return; shuttingDown = true;

@@ -1,9 +1,11 @@
 import { archiveArticle, NeedsManualError, InvalidArticleError } from './archive.mjs';
-import { concurrency, CaptureSlot } from './limits.mjs';
+import { capacityMonitor } from './capacity.mjs';
+import { CaptureSlot } from './limits.mjs';
 import { recordFailure, friendlyError } from './diagnostics.mjs';
 
 export class Worker {
   constructor(store, getConfig, { archive = archiveArticle, now = Date.now, startGap = 800, logFailure = recordFailure, onSettled = () => {} } = {}) {
+    this.capacity = capacityMonitor({now});
     this.store = store; this.getConfig = getConfig; this.archive = archive; this.now = now; this.startGap = startGap;
     this.logFailure = logFailure;
     this.onSettled = onSettled;
@@ -12,7 +14,8 @@ export class Worker {
   }
   get busy() { return this.active.size > 0; }
   status() {
-    return { active: this.active.size, concurrency: concurrency(this.getConfig().concurrency), screenshotActive: this.captureSlot.active,
+    const capacity=this.capacity(this.getConfig());
+    return { active: this.active.size, capacity, concurrency: capacity.limit, screenshotActive: this.captureSlot.active,
       pausedHosts: [...this.hostReady].filter(([, at]) => at > this.now() + this.startGap).map(([host, at]) => ({ host, until: new Date(at).toISOString() })) };
   }
   start() { this.timer = setInterval(() => this.kick(), 1500); this.kick(); }
@@ -23,7 +26,7 @@ export class Worker {
   run() {
     if (this.stopped) return;
     clearTimeout(this.wakeTimer); this.wakeTimer = null;
-    const limit = concurrency(this.getConfig().concurrency);
+    const limit = this.capacity(this.getConfig()).limit;
     let earliest = Infinity;
     for (const candidate of this.store.pending()) {
       if (this.active.size >= limit) break;

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run from local-archive on a Linux Docker host with jq and curl.
-set -euo pipefail
+set -Eeuo pipefail
+trap 'echo "::error::NAS check failed at smoke.sh line $LINENO"' ERR
 if [[ -e data || -e archives || -e logs || -e .env ]]; then
   echo 'Use a fresh checkout without existing runtime directories.' >&2
   exit 1
@@ -11,12 +12,21 @@ docker compose config --quiet
 version=$(jq -er .version package.json)
 if [[ -n "${WX2MD_TEST_IMAGE_TAR:-}" ]]; then
   docker load -i "$WX2MD_TEST_IMAGE_TAR"
+  if [[ "$WX2MD_TEST_IMAGE_TAR" == *-slim-amd64.tar ]]; then
+    # Test the released tag with the same Compose configuration used on the NAS.
+    sed -i "s|image: wx2md-local:$version$|image: wx2md-local:$version-slim|" docker-compose.yml
+    version="$version-slim"
+  fi
   docker image inspect "wx2md-local:$version" >/dev/null
 else
   docker build -f deploy/fnos/Dockerfile -t "wx2md-local:$version" .
 fi
 docker compose up -d --wait
-docker compose exec -T wx2md node scripts/doctor.mjs --browser-only
+if ! doctor=$(docker compose exec -T wx2md node scripts/doctor.mjs --browser-only 2>&1); then
+  echo "::error::${doctor:0:1100}"
+  exit 1
+fi
+echo "$doctor"
 
 api() {
   local route="$1"
@@ -29,8 +39,8 @@ docker compose exec -T wx2md node -e 'fetch("http://127.0.0.1:17881/health").the
 test "$(curl -sS --unix-socket data/admin.sock -H 'Origin: https://example.test' -o /dev/null -w '%{http_code}' http://127.0.0.1:17881/api/session)" = 403
 token=$(api /api/session | jq -er '.token')
 auth=(-H "X-Wx2md-Token: ${token}")
-api /api/config "${auth[@]}" -H 'Content-Type: application/json' --data '{"archiveDir":"/tmp/wrong","showBrowser":true,"screenshotScale":1}' |
-  jq -e '.config.archiveDir == "/app/archives" and .config.showBrowser == false and .config.concurrency == 1'
+api /api/config "${auth[@]}" -H 'Content-Type: application/json' --data '{"archiveDir":"/tmp/wrong","showBrowser":true,"screenshotScale":1,"formats":"full"}' |
+  jq -e '.config.archiveDir == "/app/archives" and .config.showBrowser == false and .config.concurrency == "auto"'
 
 job_id=$(api '/api/browser-import?filename=fixture.html&url=https%3A%2F%2Fmp.weixin.qq.com%2Fs%2Ffnos-container-test' "${auth[@]}" --data-binary @- <<'EOF' | jq -er '.job.id'
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
@@ -46,7 +56,10 @@ for ((i=0; i<60; i++)); do
   sleep 2
 done
 api /api/jobs "${auth[@]}" | jq --arg id "$job_id" '.jobs[] | select(.id == $id) | {status,error}'
-[[ "$state" = completed ]]
+if [[ "$state" != completed ]]; then
+  echo "::error::NAS fixture status $state"
+  exit 1
+fi
 metadata=$(find archives -name '*_metadata.json' -print -quit)
 [[ -s "$metadata" ]]
 jq -e '.screenshot_profiles.mobile.check.complete and .screenshot_profiles.desktop.check.complete' "$metadata"

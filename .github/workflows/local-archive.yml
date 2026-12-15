@@ -71,8 +71,25 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test the NAS container
-        run: bash deploy/fnos/smoke.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.19.0'
+      - name: Build offline amd64 image from pinned browser runtime
+        run: |
+          set -eo pipefail
+          if ! python3 deploy/fnos/build-slim.py dist 2>&1 | tee "$RUNNER_TEMP/build.log"; then
+            echo "::error::Slim build failed $(tail -n 8 "$RUNNER_TEMP/build.log" | tr '\n' ' ' | cut -c1-1100)"
+            exit 1
+          fi
+          unzip -q -j dist/*-slim-amd64.zip '*.tar' -d "$RUNNER_TEMP"
+      - name: Test the NAS container and offline dual PNG capture
+        run: |
+          export WX2MD_TEST_IMAGE_TAR="$(find "$RUNNER_TEMP" -name '*-slim-amd64.tar' -print -quit)"
+          test -f "$WX2MD_TEST_IMAGE_TAR"
+          bash deploy/fnos/smoke.sh
       - name: Container logs
         if: failure()
         run: docker compose logs --tail=150 wx2md

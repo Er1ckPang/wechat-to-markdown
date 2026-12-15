@@ -46,7 +46,7 @@ test('记录页在真实浏览器中筛选、翻页、跳转、清空及后退�
   for(let n=0;n<25;n++){const job=store.enqueue(`https://mp.weixin.qq.com/s/ui-fixture-${n}`).job;store.update(job.id,{title:`文章 ${n}`,status:n===0?'invalid':'completed',error:n===0?'作者已删除':null,metadata:{site:'wechat',account:'示例作者'}});}
   const verification=store.list().find(job=>job.title==='文章 1');store.update(verification.id,{status:'needs_manual',metadata:{site:'wechat',requires_verification:true}});
   const pending=store.enqueue('https://mp.weixin.qq.com/s/ui-active').job;
-  const publicFiles=new Set(['index.html','app.js','job-ui.js','records.html','records.js','style.css']),errors=[];let upload;
+  const publicFiles=new Set(['index.html','formats.js','app.js','job-ui.js','records.html','records.js','style.css']),errors=[];let upload;
   const server=http.createServer(async(req,res)=>{
     try{
       const url=new URL(req.url,'http://127.0.0.1'),file=url.pathname==='/'?'index.html':url.pathname.slice(1);
@@ -59,7 +59,7 @@ test('记录页在真实浏览器中筛选、翻页、跳转、清空及后退�
         upload={token:req.headers['x-wx2md-token'],filename:url.searchParams.get('filename'),url:url.searchParams.get('url'),jobId:url.searchParams.get('jobId'),bytes:Buffer.concat(chunks).toString()};
         return res.end(JSON.stringify({job:{id:verification.id}}));
       }
-      if(url.pathname==='/api/status')return res.end(JSON.stringify({version:'1.3.0.p',root:'fixture',jobs:store.active(),stats:store.stats(),busy:false,worker:{active:0,concurrency:2,pausedHosts:[]},feishu:{state:'disabled'},config:{archiveDir:'fixture',screenshotScale:3,concurrency:2,feishu:{hasSecret:false,appId:'',enabled:false,allowedSenders:[]}}}));
+      if(url.pathname==='/api/status')return res.end(JSON.stringify({version:'1.3.0.p',root:'fixture',jobs:store.active(),stats:store.stats(),busy:false,worker:{active:0,concurrency:2,pausedHosts:[]},feishu:{state:'disabled'},config:{formats:['markdown','images','metadata','html'],archiveDir:'fixture',screenshotScale:3,concurrency:2,feishu:{hasSecret:false,appId:'',enabled:false,allowedSenders:[]}}}));
       if(publicFiles.has(file)){res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':'text/html; charset=utf-8');return res.end(await readFile(new URL('../public/'+file,import.meta.url)));}
       res.statusCode=404;res.end();
     }catch(error){res.statusCode=500;res.end(JSON.stringify({error:error.message}));}

@@ -47,3 +47,5 @@ All source files needed to build this version are included in this directory.
 
 Archived articles remain the work of their original authors. The software
 license applies to this tool, not to the content of saved articles.
+
+ZIP import / export (MIT, see licenses/): yauzl 3.4.0, yazl 3.3.1, pend 1.2.0, buffer-crc32 1.0.0.

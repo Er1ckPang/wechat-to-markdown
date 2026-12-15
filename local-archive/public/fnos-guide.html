@@ -1,7 +1,8 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>飞牛 NAS 部署指南 · wx2md Local</title><style>
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#243429;font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:940px;margin:auto;padding:35px 30px 70px}a{color:#276448}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;font-size:22px}code{background:#e8eee4;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}pre{background:#223a2b;color:#eaf2e8;border-radius:8px;padding:18px;overflow:auto}pre code{background:none;overflow-wrap:normal;padding:0}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #dce3d9;text-align:left;padding:10px}th{background:#e9eee5}li{margin:9px 0}nav{display:flex;gap:20px;border-bottom:1px solid #dce3d9;padding-bottom:15px}@media(max-width:600px){main{padding:24px 18px}h1{font-size:25px}table{font-size:13px}}
-</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17881/">打开本地工具</a></nav><h1>飞牛 fnOS 部署指南 · v1.5.1.p</h1>
+</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17881/">打开本地工具</a></nav><h1>飞牛 fnOS 部署指南 · v1.6.0.p</h1>
 <p>用飞书单聊机器人发送文章链接。NAS 接收入队，保存结束后回复实际结果。配置完成后电脑可以关机，NAS、Docker、网络和飞书应用需保持可用。飞书通过<a href="https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-">出站长连接</a>收消息，无需公网 IP、域名或入站端口。</p>
+<p>标准模式默认生成 Markdown、images 原图、内嵌 HTML 和元信息。长图按需开启或在“生成长图”页面转换。Windows 与 Mac 的旧库请通过“导入导出”传到 NAS。详见 <a href="update-guide.html">迁移和增量升级</a>。</p>
 <h2>1. 选择部署包</h2>
 <table>
 <thead>
@@ -12,8 +13,8 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><code>-amd64.zip</code></td>
-<td>Intel / AMD，建议选此包。含可导入的完整应用镜像 <code>wx2md-local-1.5.1-p-amd64.tar</code>。</td>
+<td><code>-slim-amd64.zip</code></td>
+<td>Intel / AMD，建议选此包。含可导入的完整应用镜像 <code>wx2md-local-1.6.0-p-slim-amd64.tar</code>。</td>
 <td>不需要联网下载镜像、浏览器或 npm 包。</td>
 </tr>
 <tr>
@@ -22,27 +23,27 @@
 <td>只需拉取微软官方 Playwright 镜像，应用和生产依赖随包提供。</td>
 </tr>
 </tbody></table>
-<p>两个包选一个，解压后分目录放置。工具镜像仅在本地交付，<code>wx2md-local:1.5.1-p</code> 是导入后的本地标签。在线版的镜像列表显示 <code>mcr.microsoft.com/playwright</code>，应用由同目录的 <code>app/</code> 只读挂载。两种方式运行时都需要访问飞书和文章网站。</p>
+<p>两个包选一个，解压后分目录放置。工具镜像仅在本地交付，<code>wx2md-local:1.6.0-p-slim</code> 是导入后的本地标签。在线版的镜像列表显示 <code>mcr.microsoft.com/playwright</code>，应用由同目录的 <code>app/</code> 只读挂载。两种方式运行时都需要访问飞书和文章网站。</p>
 <p><strong>为什么以前会停在 Chrome 下载？</strong> 旧版构建通过 Playwright 安装 Linux 组件以及 Chromium 浏览器。单看安装提示无法确定是软件源还是浏览器下载站点慢。完整归档需要浏览器执行脚本、加载图片、生成和检查 HTML、渲染两种长图。新版直接使用与 Playwright 1.63.0 配套的浏览器，启动时不用安装。NAS 桌面或其他容器的 Chrome 不在本容器内，当前工具也未接入远程调试服务。无需挂载宿主机 Chrome、开放调试端口或关闭沙箱。<a href="https://playwright.dev/docs/docker">Playwright 镜像说明</a></p>
 <h2>2. 导入和启动</h2>
 <h3>准备目录</h3>
 <ol>
 <li>旧版仍停在构建时，在原终端按一次 Ctrl+C，等命令退出。运行 <code>docker compose ps -a</code> 查看旧项目。已运行过的旧实例请先等任务结束，再在原目录 <code>docker compose stop</code>。备份 <code>.env</code>、<code>data/</code>、<code>archives/</code>、<code>logs/</code>，备份跳过 <code>data/admin.sock</code>。保留旧目录和镜像方便回退。</li>
-<li>飞牛启用 Docker 和 SSH。用 <code>uname -m</code> 确认 Intel/AMD 机器返回 <code>x86_64</code>。将新 ZIP 传到 NAS 的本地磁盘并完整解压，避免使用远程共享存放 SQLite。建议可用磁盘空间至少 6 GB、可用内存至少 2 GB，从并发 1 开始。下文路径为示例，实际以飞牛文件管理显示为准。</li>
+<li>飞牛启用 Docker 和 SSH。用 <code>uname -m</code> 确认 Intel/AMD 机器返回 <code>x86_64</code>。将新 ZIP 传到 NAS 的本地磁盘并完整解压，避免使用远程共享存放 SQLite。建议可用磁盘空间至少 6 GB、可用内存至少 2 GB，首次启动保留自动并发。下文路径为示例，实际以飞牛文件管理显示为准。</li>
 <li>旧版若已产生数据，将停止并备份后的三个目录和 <code>.env</code> <strong>复制到新目录中</strong>，保留所有者和权限。只构建过、没有配置或文章时可直接使用新目录。请不要从 Windows/Mac 复制任务库。</li>
-<li>用日常的 NAS 管理员账号登录，进入包含 <code>docker-compose.yml</code> 的目录。以下以离线包为例，在线包将 <code>amd64</code> 换为 <code>online</code>。运行准备脚本时使用普通账号，脚本会沿用已有的匹配配置，打印管理隧道命令。</li>
+<li>用日常的 NAS 管理员账号登录，进入包含 <code>docker-compose.yml</code> 的目录。以下以离线包为例，在线包将 <code>slim-amd64</code> 换为 <code>online</code>。运行准备脚本时使用普通账号，脚本会沿用已有的匹配配置，打印管理隧道命令。</li>
 </ol>
-<pre><code class="language-sh">cd /vol1/docker/wx2md-fnos-v1.5.1.p-amd64
+<pre><code class="language-sh">cd /vol1/docker/wx2md-fnos-v1.6.0.p-slim-amd64
 sh prepare.sh
 docker compose config --quiet
 </code></pre>
 <p>若提示无权连接 Docker，只给 <code>docker</code> 命令或 <code>sh check.sh</code> 加 <code>sudo</code>。目录和 <code>.env</code> 必须对应非 root 的 NAS 账号。若已有匹配的 <code>.env</code> 和三个可写目录，可以直接进入下一步。<a href="https://help.fnnas.com/articles/v1/contact/user-role">飞牛账号权限</a></p>
 <h3>准备镜像</h3>
 <ul>
-<li><strong>离线包</strong>。在 Docker 的镜像页面，若有“导入”或“本地导入”，选择解压出的 <code>.tar</code>。也可以在 NAS 终端执行下面两行，确认镜像列表出现 <code>wx2md-local:1.5.1-p</code> 和 <code>linux/amd64</code>。请选择“加载镜像”（load），不要用 <code>docker import</code> 导入文件系统或直接导入 ZIP。<a href="https://docs.docker.com/reference/cli/docker/image/load/">Docker 加载镜像说明</a></li>
+<li><strong>离线包</strong>。在 Docker 的镜像页面，若有“导入”或“本地导入”，选择解压出的 <code>.tar</code>。也可以在 NAS 终端执行下面两行，确认镜像列表出现 <code>wx2md-local:1.6.0-p-slim</code> 和 <code>linux/amd64</code>。请选择“加载镜像”（load），不要用 <code>docker import</code> 导入文件系统或直接导入 ZIP。<a href="https://docs.docker.com/reference/cli/docker/image/load/">Docker 加载镜像说明</a></li>
 </ul>
-<pre><code class="language-sh">docker load -i wx2md-local-1.5.1-p-amd64.tar
-docker image inspect wx2md-local:1.5.1-p --format &#39;{{.Os}}/{{.Architecture}}&#39;
+<pre><code class="language-sh">docker load -i wx2md-local-1.6.0-p-slim-amd64.tar
+docker image inspect wx2md-local:1.6.0-p-slim --format &#39;{{.Os}}/{{.Architecture}}&#39;
 </code></pre>
 <ul>
 <li><strong>在线包</strong>。保持 <code>app/</code> 和 <code>deploy/</code> 与 Compose 在一起，创建项目时会自动拉取。也可提前在此目录执行 <code>docker compose pull</code>。若微软镜像仓库下载困难，改用离线包。离线包的 Compose 已禁用拉取。</li>
@@ -61,7 +62,7 @@ docker compose logs --tail=60 wx2md
 <p>也可以进入飞牛的容器终端运行 <code>node scripts/doctor.mjs --browser-only</code>。健康状态只代表服务有响应，看到“浏览器启动与 PNG 渲染正常”才完成浏览器自检。容器配置 <code>restart: unless-stopped</code>，正常重启 NAS 后会自动启动，手动停止后需要再次点启动。确认镜像已加载并备份后，可将 <code>.tar</code> 移出项目目录节省空间。在线包使用的 <code>app/</code> 必须保留。</p>
 <h2>3. 打开管理页</h2>
 <p>用上面 <code>pwd -P</code> 输出的实际目录替换示例路径。在自己的电脑上<strong>另开</strong>一个 PowerShell 或终端窗口执行，保留这个窗口。</p>
-<pre><code class="language-sh">ssh -N -o ExitOnForwardFailure=yes -L &quot;127.0.0.1:17881:/vol1/docker/wx2md-fnos-v1.5.1.p-amd64/data/admin.sock&quot; nasadmin@192.168.1.10
+<pre><code class="language-sh">ssh -N -o ExitOnForwardFailure=yes -L &quot;127.0.0.1:17881:/vol1/docker/wx2md-fnos-v1.6.0.p-slim-amd64/data/admin.sock&quot; nasadmin@192.168.1.10
 </code></pre>
 <p>然后在同一电脑浏览器打开 <a href="http://127.0.0.1:17881/">NAS 管理页</a> 或 <a href="http://127.0.0.1:17881/records.html">保存记录</a>。SSH 以登录账号访问 <code>data/admin.sock</code>，这也是管理权限的边界。关闭隧道只关闭网页访问，后台和飞书连接继续工作。部署不发布任何容器 TCP 端口。<a href="https://man.openbsd.org/ssh#L">OpenSSH 套接字转发</a></p>
 <p>如果电脑的 <code>17881</code> 已被占用，需要同步修改 Compose 容器环境变量 <code>WX2MD_PORT</code>（例如 <code>17882</code>）、隧道监听端口和浏览器地址。该端口只用于校验浏览器访问地址。桌面版默认使用 <code>17880</code>。</p>
@@ -146,4 +147,14 @@ docker compose logs --tail=60 wx2md
 </tr>
 </tbody></table>
 <p>升级验证以这台 NAS 的 Chromium 自检、真实飞书消息和文件检查为准。</p>
+<h2>从源码一键生成精简包</h2>
+<p>在源码 local-archive 目录安装 Node.js 24、pnpm 11 和 Python 3.11 或更高版本。执行 <code>python deploy/fnos/build-slim.py</code>，三个 ZIP 输出到 dist。用 <code>python3</code> 的系统请替换命令名。脚本只处理 linux/amd64，适用于 Intel i3-7100T。</p>
+<ul>
+<li>默认在电脑下载目录查找 v1.5.1.p Slim 离线 ZIP。可用 <code>--base 文件路径</code> 指定。仅复用预先固定 SHA-256 的 Ubuntu、Node 和 Chromium 无头运行层，旧的应用层全部替换。有该 ZIP 和 pnpm 缓存时可加 <code>--offline</code>，无需安装 Docker。</li>
+<li>没有旧包时，从配套 Playwright 镜像导出文件系统，根据 ELF 依赖保留无头 Chromium、Node、中文字体、证书和运行库。需可用的 Docker、pip 和网络。仅在构建机下载依赖，不在飞牛启动时安装 Chrome。</li>
+<li>只需要桌面和增量包时运行 <code>python deploy/fnos/build-slim.py --clients-only</code>。构建不会向镜像仓库发布。普通完整镜像使用无 slim 后缀的标签。</li>
+</ul>
+<h2>并发设置</h2>
+<p>新安装默认自动选择并发。Windows 和 Mac 自动同时保存 1–3 篇，飞牛为 1–2 篇。手动仍可设为 1–4 篇。设置页显示当前上限、处理器负载和可用内存。升级后保留原来的手动设置，选择“自动”并保存即可启用。</p>
+<p>Intel i3-7100T 建议使用自动。需至少 4 个可用逻辑处理器、可用总内存 6 GiB、当前空闲 3.5 GiB（启用长图时 5 GiB），且 CPU 忙碌率低于 50% 才尝试并发两篇。Docker 设置了 CPU 或内存上限时，按较小的资源预算计算。每隔约 3 秒采样，负载上升时暂停增加新任务，恢复时逐步提速。长图渲染始终单独排队。其他应用仍可能受到磁盘和网络竞争影响，转码或备份期间可手动固定为 1 篇。</p>
 </main></body></html>
