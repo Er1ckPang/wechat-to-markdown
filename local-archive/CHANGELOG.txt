@@ -1,3 +1,6 @@
+v1.5.1.p · 2026-12-15
+飞牛 Docker 新增免构建部署。完整镜像支持本地导入，在线包只拉取匹配 Playwright 的微软镜像。保留飞书、归档和管理套接字配置。修复容器缺少 Markdown 预览依赖 marked.mjs 的问题。
+
 v1.5.0.p · 2026-11-09
   新增飞牛 fnOS Docker Compose 版，飞书长连接常驻，真实结果回执。
   NAS 以非 root 身份运行无头 Chromium，通过 SSH 隧道访问管理页。

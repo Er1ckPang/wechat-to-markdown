@@ -10,6 +10,9 @@
 !public/
 !public/**
 !vendor/
+!vendor/singlefile.js
+!vendor/marked.mjs
+!vendor/MARKED-LICENSE.md
 !vendor/pngjs/
 !vendor/pngjs/**
 !deploy/

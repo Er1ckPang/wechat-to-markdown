@@ -1,8 +1,8 @@
-# WeChat to Markdown — Windows / Mac / 飞牛 NAS 归档版 v1.5.0.p
+# WeChat to Markdown — Windows / Mac / 飞牛 NAS 归档版 v1.5.1.p
 
 当前版本基于 v1.3.0.p 新增飞书真实保存结果回执：保存结束后核验实际文件，回复原消息，区分完整保存、部分保存、失效、人工确认、失败和文件核验未通过。多链接逐篇汇总，发送失败独立重试，重启继续未送达分段。沿用最多100篇、可调并发、迁移识别、普通浏览器导入和独立记录页。格式保持 MD＋本地原图、内嵌 HTML、手机与电脑两张无损长图，以及 metadata；Windows 与 Mac 入口继续可用。
 
-飞牛 NAS 特性分支 `feat/fnos-nas` 基于 v1.4.0.p / `a920380`。当前版本 v1.5.0.p，日期 2026-11-09。飞牛上的部署、飞书切换和数据备份见 [NAS 使用指南](local-archive/FNOS_GUIDE.md)。
+飞牛 NAS 特性分支 `feat/fnos-pull-image` 基于 v1.5.0.p / `2ec5f55`，支持本地导入完整镜像与拉取官方浏览器镜像两种免构建部署方式。当前版本 v1.5.1.p，日期 2026-12-15。飞牛上的部署、飞书切换和数据备份见 [NAS 使用指南](local-archive/FNOS_GUIDE.md)。
 
 本仓库同时保留上游 Community v0.3.0 扩展源码，以及独立的 [local-archive/ 本地工具](local-archive/)。
 原扩展介绍保存在 [docs/upstream-README.md](docs/upstream-README.md)；本地工具与商店产品不是同一安装包。
@@ -127,9 +127,9 @@ bash start-mac.command
 
 ## 版本、数据和历史档案
 
-当前界面版本使用 `1.5.0.p`。npm 的 `version` 为 `1.5.0-p`，健康接口、启动器和新归档的元信息使用 `releaseVersion`。原基线 tag `v1.0.0.p` 保留当时的源码。
+当前界面版本使用 `1.5.1.p`。npm 的 `version` 为 `1.5.1-p`，健康接口、启动器和新归档的元信息使用 `releaseVersion`。原基线 tag `v1.0.0.p` 保留当时的源码。
 
-v1.5.0.p 开发目录与 v1.4.0.p 电脑运行目录独立。飞牛首次部署创建新任务库，旧电脑归档可以作为历史文件单独复制。旧开发过程、原始研究和测试产物在工作区 `history/` 中归档。
+v1.5.1.p 开发目录与 v1.4.0.p 电脑运行目录独立。飞牛首次部署创建新任务库，旧电脑归档可以作为历史文件单独复制。旧开发过程、原始研究和测试产物在工作区 `history/` 中归档。
 
 Git 只保存源码、文档、测试和公开依赖源码。`data/`、`archives/`、`logs/`、数据库、凭据、真实文章和私人历史 ZIP 不进入仓库。私有历史包含旧配置及文章，只在本机保存。
 

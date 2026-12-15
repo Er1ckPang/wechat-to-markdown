@@ -1802,3 +1802,12 @@ v1.4.0.p上线检查：/health确认最新目录，飞书connected，回执开�
 
 Windows 已通过 45 项本地回归、45 项上游测试和构建，并检查浏览器、桌面服务、模拟 NAS 界面与回执。Docker Compose v2.40.3 通过配置校验。Linux 容器冒烟用例覆盖沙箱浏览器、仅 Unix 套接字、导入与双长图、容器重建后的数据持久化。当前 Windows 环境没有 Docker 引擎，镜像构建、Linux 冒烟和真实飞书投递需在 Linux 或目标 NAS 验收。
 最终代码4f60912763870a5a68de104c35846e03647cb6c8原生CI通过：[Actions run 38147133426](https://github.com/Er1ckPang/wechat-to-markdown/actions/runs/38147133426)。Windows、Apple Silicon Mac、Intel Mac每个平台完整45项及SingleFile组件构建成功；Mac首次安装、诊断、重复启动／停止链路通过。三个job分别114492744361、114492744473、114492744557。最后仅补充发布证据与旧目录清理未完成的说明，不修改已验证代码。用户正在配置发送权限并进行账号验收；截至发布记录时没有收到实际测试消息，不将模拟接口成功写作真实飞书已送达。
+
+
+## 2026-12-15 · v1.5.1.p 飞牛免构建部署
+
+从 v1.5.0.p（`2ec5f55`）建立独立的 `feat/fnos-pull-image` 分支。保留原来 Windows 运行目录与 NAS 版本，按用户选择仅在本地交付。用户遇到旧版构建停在浏览器安装的现象，尚无构建明细可区分具体超时站点。浏览器用于页面渲染、懒加载、HTML 检查和双长图，改为预置随 Playwright 1.63.0 的 Chromium。检查独立产物时发现缺少 vendor/marked.mjs，已补全打包白名单、许可证与启动依赖检查。
+
+新增 Linux amd64 完整镜像导入包和只拉取微软 Playwright 镜像的在线包。两者保留原来的非 root 账号、沙箱、只读根文件系统、三个数据挂载和私有 Unix 套接字。安装和迁移见 [部署指南](local-archive/FNOS_GUIDE.md)，维护流程见 [打包说明](local-archive/deploy/fnos/README.md)。
+
+验证包括上游 45 项测试与构建、本地归档 45 项测试、Compose v2.40.3 配置检查、ZIP CRC 和各层 SHA-256。Windows 从解压后的在线包独立启动临时服务，导入测试文章并核对 Markdown、HTML、两种 PNG 和 metadata。离线镜像的 2229 个应用文件与该运行目录的初始内容一致。该电脑没有 Linux Docker 引擎，飞牛容器启动、沙箱和飞书真机回执仍需在 NAS 上验证。

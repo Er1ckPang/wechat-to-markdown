@@ -1,4 +1,4 @@
-在线文章本地保存 / wx2md Local 1.5.0.p · 2026-11-09
+在线文章本地保存 / wx2md Local 1.5.1.p · 2026-12-15
 
 飞牛 NAS 使用 Docker Compose。部署、切换飞书与备份步骤见 FNOS_GUIDE.md，
 或用浏览器打开 public/fnos-guide.html。

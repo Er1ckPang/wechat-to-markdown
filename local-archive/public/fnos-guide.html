@@ -1,37 +1,67 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>飞牛 NAS 部署指南 · wx2md Local</title><style>
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#243429;font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:940px;margin:auto;padding:35px 30px 70px}a{color:#276448}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;font-size:22px}code{background:#e8eee4;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}pre{background:#223a2b;color:#eaf2e8;border-radius:8px;padding:18px;overflow:auto}pre code{background:none;overflow-wrap:normal;padding:0}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #dce3d9;text-align:left;padding:10px}th{background:#e9eee5}li{margin:9px 0}nav{display:flex;gap:20px;border-bottom:1px solid #dce3d9;padding-bottom:15px}@media(max-width:600px){main{padding:24px 18px}h1{font-size:25px}table{font-size:13px}}
-</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17881/">打开本地工具</a></nav><h1>飞牛 fnOS 部署指南 · v1.5.0.p</h1>
-<p>在 NAS 常驻运行 wx2md Local 后，用飞书给机器人单聊发文章链接。NAS 入队、保存，并在完成后回复实际结果。手机可以使用移动网络，电脑可以关机。NAS、Docker、网络及飞书应用需保持可用。飞书使用出站 WebSocket，部署不需要公网 IP、域名或端口映射。<a href="https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-">飞书官方长连接说明</a></p>
-<h2>1. 准备</h2>
-<ul>
-<li>飞牛 OS 已启用 Docker，终端有 <code>docker compose</code> v2。用 <code>uname -m</code> 确认架构。以 <code>x86_64</code> 为部署目标，镜像构建也支持尝试 <code>aarch64</code>，需要在设备上跑浏览器自检。</li>
-<li>构建时 NAS 需要访问 Docker Hub、npm、Debian 软件仓库及 Playwright 浏览器下载站点。运行时需要访问飞书和文章所在网站。初次构建预留数 GB 空间，建议有 2 GB 以上可用内存，并发先用默认的 1 篇。</li>
-<li>在飞牛“设置 → SSH”启用 SSH，并确认管理员账号有权限。以下命令从同一局域网操作，示例用户名、IP 和目录按实际替换。<a href="https://help.fnnas.com/articles/v1/contact/user-role">飞牛账号与 SSH 权限说明</a></li>
-</ul>
-<h2>2. 构建并启动</h2>
+</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17881/">打开本地工具</a></nav><h1>飞牛 fnOS 部署指南 · v1.5.1.p</h1>
+<p>用飞书单聊机器人发送文章链接。NAS 接收入队，保存结束后回复实际结果。配置完成后电脑可以关机，NAS、Docker、网络和飞书应用需保持可用。飞书通过<a href="https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-">出站长连接</a>收消息，无需公网 IP、域名或入站端口。</p>
+<h2>1. 选择部署包</h2>
+<table>
+<thead>
+<tr>
+<th>包名结尾</th>
+<th>适用场景</th>
+<th>首次启动的下载</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-amd64.zip</code></td>
+<td>Intel / AMD，建议选此包。含可导入的完整应用镜像 <code>wx2md-local-1.5.1-p-amd64.tar</code>。</td>
+<td>不需要联网下载镜像、浏览器或 npm 包。</td>
+</tr>
+<tr>
+<td><code>-online.zip</code></td>
+<td>能连微软镜像仓库，愿意保留解压出的 <code>app/</code>。</td>
+<td>只需拉取微软官方 Playwright 镜像，应用和生产依赖随包提供。</td>
+</tr>
+</tbody></table>
+<p>两个包选一个，解压后分目录放置。工具镜像仅在本地交付，<code>wx2md-local:1.5.1-p</code> 是导入后的本地标签。在线版的镜像列表显示 <code>mcr.microsoft.com/playwright</code>，应用由同目录的 <code>app/</code> 只读挂载。两种方式运行时都需要访问飞书和文章网站。</p>
+<p><strong>为什么以前会停在 Chrome 下载？</strong> 旧版构建通过 Playwright 安装 Linux 组件以及 Chromium 浏览器。单看安装提示无法确定是软件源还是浏览器下载站点慢。完整归档需要浏览器执行脚本、加载图片、生成和检查 HTML、渲染两种长图。新版直接使用与 Playwright 1.63.0 配套的浏览器，启动时不用安装。NAS 桌面或其他容器的 Chrome 不在本容器内，当前工具也未接入远程调试服务。无需挂载宿主机 Chrome、开放调试端口或关闭沙箱。<a href="https://playwright.dev/docs/docker">Playwright 镜像说明</a></p>
+<h2>2. 导入和启动</h2>
+<h3>准备目录</h3>
 <ol>
-<li>将 NAS 部署 ZIP 解压，把整个 <code>wx2md-nas-v1.5.0.p</code> 文件夹上传至飞牛。该目录应直接包含 <code>docker-compose.yml</code>、<code>package.json</code>、<code>deploy/</code>、<code>src/</code>。保留隐藏文件 <code>.dockerignore</code>。选 NAS 本地磁盘上的短路径，SQLite 数据库需要本地文件系统。</li>
-<li>从 Windows PowerShell 或 Mac 终端登录 NAS。例如 <code>ssh nasadmin@192.168.1.10</code>。如果飞牛 SSH 端口不是 22，加 <code>-p 实际端口</code>。</li>
-<li><strong>在 NAS 的 SSH 终端</strong>进入部署目录，创建持久化目录和 UID/GID 文件。以自己的 NAS 管理员登录执行这组命令。</li>
+<li>旧版仍停在构建时，在原终端按一次 Ctrl+C，等命令退出。运行 <code>docker compose ps -a</code> 查看旧项目。已运行过的旧实例请先等任务结束，再在原目录 <code>docker compose stop</code>。备份 <code>.env</code>、<code>data/</code>、<code>archives/</code>、<code>logs/</code>，备份跳过 <code>data/admin.sock</code>。保留旧目录和镜像方便回退。</li>
+<li>飞牛启用 Docker 和 SSH。用 <code>uname -m</code> 确认 Intel/AMD 机器返回 <code>x86_64</code>。将新 ZIP 传到 NAS 的本地磁盘并完整解压，避免使用远程共享存放 SQLite。建议可用磁盘空间至少 6 GB、可用内存至少 2 GB，从并发 1 开始。下文路径为示例，实际以飞牛文件管理显示为准。</li>
+<li>旧版若已产生数据，将停止并备份后的三个目录和 <code>.env</code> <strong>复制到新目录中</strong>，保留所有者和权限。只构建过、没有配置或文章时可直接使用新目录。请不要从 Windows/Mac 复制任务库。</li>
+<li>用日常的 NAS 管理员账号登录，进入包含 <code>docker-compose.yml</code> 的目录。以下以离线包为例，在线包将 <code>amd64</code> 换为 <code>online</code>。运行准备脚本时使用普通账号，脚本会沿用已有的匹配配置，打印管理隧道命令。</li>
 </ol>
-<pre><code class="language-sh">cd /vol1/docker/wx2md-nas-v1.5.0.p
-pwd -P
-id
-mkdir -p data archives logs
-chmod 700 data logs
-printf &#39;WX2MD_UID=%s\nWX2MD_GID=%s\n&#39; &quot;$(id -u)&quot; &quot;$(id -g)&quot; &gt; .env
-docker compose version
-docker compose up -d --build
-docker compose ps
+<pre><code class="language-sh">cd /vol1/docker/wx2md-fnos-v1.5.1.p-amd64
+sh prepare.sh
+docker compose config --quiet
+</code></pre>
+<p>若提示无权连接 Docker，只给 <code>docker</code> 命令或 <code>sh check.sh</code> 加 <code>sudo</code>。目录和 <code>.env</code> 必须对应非 root 的 NAS 账号。若已有匹配的 <code>.env</code> 和三个可写目录，可以直接进入下一步。<a href="https://help.fnnas.com/articles/v1/contact/user-role">飞牛账号权限</a></p>
+<h3>准备镜像</h3>
+<ul>
+<li><strong>离线包</strong>。在 Docker 的镜像页面，若有“导入”或“本地导入”，选择解压出的 <code>.tar</code>。也可以在 NAS 终端执行下面两行，确认镜像列表出现 <code>wx2md-local:1.5.1-p</code> 和 <code>linux/amd64</code>。请选择“加载镜像”（load），不要用 <code>docker import</code> 导入文件系统或直接导入 ZIP。<a href="https://docs.docker.com/reference/cli/docker/image/load/">Docker 加载镜像说明</a></li>
+</ul>
+<pre><code class="language-sh">docker load -i wx2md-local-1.5.1-p-amd64.tar
+docker image inspect wx2md-local:1.5.1-p --format &#39;{{.Os}}/{{.Architecture}}&#39;
+</code></pre>
+<ul>
+<li><strong>在线包</strong>。保持 <code>app/</code> 和 <code>deploy/</code> 与 Compose 在一起，创建项目时会自动拉取。也可提前在此目录执行 <code>docker compose pull</code>。若微软镜像仓库下载困难，改用离线包。离线包的 Compose 已禁用拉取。</li>
+</ul>
+<h3>在飞牛 Docker 界面建立项目</h3>
+<ol>
+<li>打开 <strong>Docker → Compose → 新增项目</strong>（部分版本显示“新建项目”）。项目名用 <code>wx2md-nas</code>，路径选上面解压的目录。若已存在同名项目，请先停旧项目，避免覆盖原配置。可以给新项目换名，例如 <code>wx2md-nas-151</code>，并在 NAS 当前终端执行 <code>export COMPOSE_PROJECT_NAME=wx2md-nas-151</code> 后再运行检查命令。</li>
+<li>选择已有的 <code>docker-compose.yml</code>。若界面使用编辑器，将该文件全文粘贴到编辑器，路径仍选解压目录。若编辑器不读 <code>.env</code>，仅将 <code>user:</code> 一行的值改成 <code>id -u</code> 和 <code>id -g</code> 给出的数字，例如 <code>user: &quot;1000:1000&quot;</code>，不要照抄示例数字。保留 <code>deploy/fnos/seccomp.json</code>。不要勾选强制重新拉取离线镜像。</li>
+<li>勾选“创建项目后立即启动”或保存后点启动。在“容器”列表查看 <code>wx2md</code> 的运行状态、资源和日志，在 Compose 项目页管理整套配置。<a href="https://doc.ddnsto.com/zh/guide/ddnsto/quickstart/install-guide/fn.html">飞牛界面操作示例</a></li>
+</ol>
+<p>仅导入镜像时，镜像列表会有记录，容器尚未创建。希望在 Compose 列表里管理时，优先从界面创建。若选择命令行方式，准备镜像后在项目目录执行 <code>docker compose up -d</code> 即可，部分飞牛版本可能只在容器列表显示。两种启动入口选一个，不要再加 <code>--build</code>。</p>
+<h3>检查启动结果</h3>
+<pre><code class="language-sh">sh check.sh
 docker compose logs --tail=60 wx2md
 </code></pre>
-<p>若 Docker 提示权限不足，在 <code>docker compose …</code> 前加 <code>sudo</code>。创建目录、生成 <code>.env</code> 仍使用登录账号。容器以该账号的非零 UID 运行。出现健康状态后运行一次 Chromium 自检，验证沙箱下的浏览器启动和 PNG 输出。</p>
-<pre><code class="language-sh">docker compose exec -T wx2md node scripts/doctor.mjs --browser-only
-</code></pre>
-<p>Compose 采用 <code>restart: unless-stopped</code>。正常重启 NAS 后 Docker 会启动容器。你主动停止容器后，可用 <code>docker compose start</code> 再开。新版构建时浏览器和依赖都装进镜像。</p>
+<p>也可以进入飞牛的容器终端运行 <code>node scripts/doctor.mjs --browser-only</code>。健康状态只代表服务有响应，看到“浏览器启动与 PNG 渲染正常”才完成浏览器自检。容器配置 <code>restart: unless-stopped</code>，正常重启 NAS 后会自动启动，手动停止后需要再次点启动。确认镜像已加载并备份后，可将 <code>.tar</code> 移出项目目录节省空间。在线包使用的 <code>app/</code> 必须保留。</p>
 <h2>3. 打开管理页</h2>
 <p>用上面 <code>pwd -P</code> 输出的实际目录替换示例路径。在自己的电脑上<strong>另开</strong>一个 PowerShell 或终端窗口执行，保留这个窗口。</p>
-<pre><code class="language-sh">ssh -N -o ExitOnForwardFailure=yes -L &quot;127.0.0.1:17881:/vol1/docker/wx2md-nas-v1.5.0.p/data/admin.sock&quot; nasadmin@192.168.1.10
+<pre><code class="language-sh">ssh -N -o ExitOnForwardFailure=yes -L &quot;127.0.0.1:17881:/vol1/docker/wx2md-fnos-v1.5.1.p-amd64/data/admin.sock&quot; nasadmin@192.168.1.10
 </code></pre>
 <p>然后在同一电脑浏览器打开 <a href="http://127.0.0.1:17881/">NAS 管理页</a> 或 <a href="http://127.0.0.1:17881/records.html">保存记录</a>。SSH 以登录账号访问 <code>data/admin.sock</code>，这也是管理权限的边界。关闭隧道只关闭网页访问，后台和飞书连接继续工作。部署不发布任何容器 TCP 端口。<a href="https://man.openbsd.org/ssh#L">OpenSSH 套接字转发</a></p>
 <p>如果电脑的 <code>17881</code> 已被占用，需要同步修改 Compose 容器环境变量 <code>WX2MD_PORT</code>（例如 <code>17882</code>）、隧道监听端口和浏览器地址。该端口只用于校验浏览器访问地址。桌面版默认使用 <code>17880</code>。</p>
@@ -69,7 +99,7 @@ docker compose logs --tail=60 wx2md
 </tr>
 </tbody></table>
 <p>首次切换默认使用新任务库。旧电脑的归档可作为历史文件复制到飞牛单独的共享目录，MD 连同 <code>images/</code> 一起复制。Windows/Mac 数据库含旧平台的绝对路径和回执状态，直接复制 <code>data/</code> 到 NAS 会导致记录找不到文件。</p>
-<p>需要备份时，等待当前保存结束，运行 <code>docker compose stop</code>，备份 <code>data/</code>、<code>archives/</code>、<code>logs/</code> 和 <code>.env</code>，随后运行 <code>docker compose start</code>。备份跳过 <code>data/admin.sock</code>，并对含凭据的备份限制访问。同平台升级可停止旧容器后，把上述持久化目录和 <code>.env</code> 复制到新版本目录，保留旧目录，再在新版目录执行 <code>docker compose up -d --build</code>。新目录使用相同的容器内路径，SSH 命令则应改用新目录的套接字路径。</p>
+<p>需要备份时，等待当前保存结束，运行 <code>docker compose stop</code>，备份 <code>data/</code>、<code>archives/</code>、<code>logs/</code> 和 <code>.env</code>，随后运行 <code>docker compose start</code>。备份跳过 <code>data/admin.sock</code>，并对含凭据的备份限制访问。同平台升级可停止旧容器后，把上述持久化目录和 <code>.env</code> 复制到新版本目录，保留旧目录，再在新版目录执行 <code>docker compose up -d</code>。新目录使用相同的容器内路径，SSH 命令则应改用新目录的套接字路径。</p>
 <h2>6. 排查</h2>
 <table>
 <thead>
@@ -79,8 +109,8 @@ docker compose logs --tail=60 wx2md
 </tr>
 </thead>
 <tbody><tr>
-<td>构建拉取或下载失败</td>
-<td>看失败发生在基础镜像、npm、apt 或 Playwright 哪一步，分别检查 NAS 网络和该站点。下载完镜像再启动。</td>
+<td>启动仍出现安装 Chrome</td>
+<td>检查项目路径并执行 <code>docker compose config --images</code>。新版没有 build。若提示 No such image，先用 docker load 加载正确的离线 tar。</td>
 </tr>
 <tr>
 <td>容器反复重启或目录不可写</td>

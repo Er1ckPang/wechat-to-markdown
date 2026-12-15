@@ -8,7 +8,14 @@ fi
 mkdir -m 700 data archives logs
 printf 'WX2MD_UID=%s\nWX2MD_GID=%s\n' "$(id -u)" "$(id -g)" > .env
 docker compose config --quiet
-docker compose up --build -d --wait
+version=$(jq -er .version package.json)
+if [[ -n "${WX2MD_TEST_IMAGE_TAR:-}" ]]; then
+  docker load -i "$WX2MD_TEST_IMAGE_TAR"
+  docker image inspect "wx2md-local:$version" >/dev/null
+else
+  docker build -f deploy/fnos/Dockerfile -t "wx2md-local:$version" .
+fi
+docker compose up -d --wait
 docker compose exec -T wx2md node scripts/doctor.mjs --browser-only
 
 api() {
