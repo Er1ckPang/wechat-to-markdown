@@ -56,5 +56,5 @@ export async function checkEnvironment({ browserOnly = false, root = fileURLToPa
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { await checkEnvironment({ browserOnly: process.argv.includes('--browser-only') }); }
-  catch (error) { console.error(error.message); if (error.cause) console.error(String(error.cause.message).slice(0, 2500)); process.exitCode = 1; }
+  catch (error) { console.error(error.message); if (error.cause) console.error(String(error.cause.message).split('\n').filter(line=>!line.includes('<launching>')).join('\n').slice(0, 3500)); process.exitCode = 1; }
 }

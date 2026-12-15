@@ -23,7 +23,11 @@ else
 fi
 docker compose up -d --wait
 if ! doctor=$(docker compose exec -T wx2md node scripts/doctor.mjs --browser-only 2>&1); then
-  echo "::error::${doctor:0:1100}"
+  echo "$doctor"
+  # Keep the short check annotation readable when Playwright prints a long launch command.
+  detail=$(printf '%s\n' "$doctor" | grep -v -E '<launching>|^  - <launched>' | tr '\n' ' ' | cut -c 1-1900)
+  echo "::error::NAS Chromium startup failed $detail"
+  docker compose exec -T wx2md sh -c 'uname -a; id; ls -ld /ms-playwright/*; cat /proc/self/attr/current || true'
   exit 1
 fi
 echo "$doctor"
