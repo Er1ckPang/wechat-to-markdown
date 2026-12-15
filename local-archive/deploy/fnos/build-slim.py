@@ -268,6 +268,7 @@ def client_packages(app, work, out):
         transfer_file(file, desktop / name)
         if name.startswith("scripts/") or name in extra or file.name.endswith("_GUIDE.md"):
             transfer_file(file, payload / name)
+    transfer_file(DEPLOY / "seccomp.json", update / "seccomp.json")
     for f in ("apply.mjs", "update-fnos.sh"):
         dest = update / f
         dest.write_text(

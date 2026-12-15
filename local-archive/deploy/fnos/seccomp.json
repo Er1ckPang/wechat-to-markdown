@@ -697,12 +697,8 @@
 			],
 			"action": "SCMP_ACT_ALLOW",
 			"args": [],
-			"comment": "",
-			"includes": {
-				"caps": [
-					"CAP_SYS_CHROOT"
-				]
-			},
+			"comment": "wx2md 2026-12-15: permit the Chromium sandbox chroot syscall. No container capabilities are granted.",
+			"includes": {},
 			"excludes": {}
 		},
 		{

@@ -42,7 +42,7 @@ All source files needed to build this version are included in this directory.
 
 7. Playwright Docker seccomp profile
    https://github.com/microsoft/playwright/blob/v1.63.0/utils/docker/seccomp_profile.json
-   Unmodified profile in deploy/fnos/seccomp.json. Apache-2.0 license:
+   Modified 2026-12-15 in deploy/fnos/seccomp.json for Chromium user-namespace chroot with cap_drop ALL. Apache-2.0 license:
    deploy/fnos/PLAYWRIGHT-LICENSE.txt.
 
 Archived articles remain the work of their original authors. The software

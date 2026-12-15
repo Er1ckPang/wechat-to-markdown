@@ -16,13 +16,22 @@ docker compose config --quiet
 (cd "$bundle" && sha256sum -c SHA256SUMS >/dev/null)
 docker build --pull=false --network=none --build-arg "BASE=$old" -t "$new" -f "$bundle/Dockerfile.delta" "$bundle/payload"
 docker run --rm --network none "$new" node --no-warnings --input-type=module -e "import './src/tools.mjs';import './src/feishu.mjs';import './src/store.mjs'"
+docker run --rm --init --network none --cap-drop ALL --security-opt no-new-privileges \
+  --security-opt "seccomp=$bundle/seccomp.json" --shm-size 512m "$new" node scripts/doctor.mjs --browser-only
 [ "${1:-}" != --check ] || { echo '增量镜像构建检查通过，未切换运行版本'; exit 0; }
 backup=".updates/$(date +%Y%m%d-%H%M%S)"
 mkdir -p .updates
 mkdir "$backup"
 cp docker-compose.yml "$backup/docker-compose.yml"
-sed "s|^    image: .*|    image: $new|" docker-compose.yml > "$backup/next.yml"
+profile=deploy/fnos/seccomp-@VERSION@.json
+if [ -e "$profile" ]; then
+  cmp "$bundle/seccomp.json" "$profile"
+else
+  cp "$bundle/seccomp.json" "$profile"
+fi
+sed -e "s|^    image: .*|    image: $new|" -e "s|seccomp=deploy/fnos/seccomp.json|seccomp=$profile|" docker-compose.yml > "$backup/next.yml"
 grep -Fqx "    image: $new" "$backup/next.yml"
+grep -Fq "seccomp=$profile" "$backup/next.yml"
 docker compose -f "$backup/next.yml" --project-directory "$(pwd)" --env-file .env config --quiet
 rollback(){
   trap - EXIT INT TERM
