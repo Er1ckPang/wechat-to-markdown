@@ -34,5 +34,5 @@ if [ "$(printf %s "$sock" | wc -c)" -ge 104 ]; then
   exit 1
 fi
 printf '已准备好目录和 .env，UID=%s，GID=%s。\n' "$uid" "$gid"
-printf '请在飞牛 Docker 的 Compose 页面选择此项目目录，或执行 docker compose up -d。\n'
-printf '电脑端访问命令（替换 NAS_IP）\nssh -N -o ExitOnForwardFailure=yes -L "127.0.0.1:17881:%s" %s@NAS_IP\n' "$sock" "$(id -un)"
+printf '请在飞牛 Docker 的 Compose 页面选择此项目目录。默认使用局域网管理，请勿开放到公网。\n访问 http://NAS内网IPv4:17881/ ，首次设置码在 data/admin-setup.txt。仅使用 SSH 可改选 compose-ssh.yml。\n'
+printf '可选的电脑端 SSH 访问命令（替换 NAS_IP）\nssh -N -o ExitOnForwardFailure=yes -L "127.0.0.1:17881:%s" %s@NAS_IP\n' "$sock" "$(id -un)"

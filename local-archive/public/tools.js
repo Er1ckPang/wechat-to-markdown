@@ -1,3 +1,4 @@
+import {startSession, request as sessionFetch} from './session.js';
 import { picker } from './formats.js';
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search),
@@ -15,7 +16,7 @@ function detail(text) {
 }
 async function api(url, value) {
   const headers = { 'X-Wx2md-Token': token };
-  const response = await fetch(url, {
+  const response = await sessionFetch(url, {
     headers,
     ...(value !== undefined ? { method: 'POST', body: value instanceof File ? value : JSON.stringify(value) } : {})
   });
@@ -75,7 +76,7 @@ function file(id) {
   return f;
 }
 try {
-  token = (await (await fetch('/api/session')).json()).token;
+  token = await startSession();
   const info = await api('/api/status'),
     origin = $('origin');
   if ($('convert')) {

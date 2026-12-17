@@ -24,3 +24,48 @@ dialog h2,#details,#progress,.tool-main p{overflow-wrap:anywhere}dialog::backdro
 .qr-list input[type=checkbox]{width:16px;height:16px;accent-color:#28604a}
 .qr-list a{overflow-wrap:anywhere}
 .qr-list button{margin:6px 0}
+
+.login-body{min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:32px 18px}
+.login-shell{width:min(100%,440px);min-width:0}
+.login-shell .brand{margin:0 0 24px}
+.login-card{padding:30px;box-shadow:0 12px 44px #243e2c08}
+.login-card h1{font-size:25px;letter-spacing:0;margin-bottom:12px}
+.login-card p,.login-note{color:#526356;font-size:14px;line-height:1.7;overflow-wrap:anywhere}
+.login-card form{display:grid;gap:18px;margin-top:22px}
+.login-card label{font-size:14px}
+.login-card input:not([type=checkbox]){font-size:16px}
+.login-card button{font-size:16px;min-height:48px}
+.login-card #problem{color:#9b3529;margin:16px 0 0}
+.login-note{font-size:13px;padding:0 4px}
+#memory-note:empty{display:none}
+@media(max-width:930px){
+  header{flex-direction:column;align-items:stretch;gap:12px;padding:16px 0}
+  .header-actions{justify-content:flex-start;gap:4px 16px}
+  .header-actions a{padding:7px 0}
+  .header-actions .logout{display:inline-block;padding:7px 10px}
+}
+@media(max-width:700px){
+  .shell{padding:0 16px}
+  .hero{padding:23px 0 12px}
+  h1{font-size:28px}
+  .login-card{padding:22px}
+  .tabs{justify-content:space-between;gap:4px}
+  .form-grid,.tool-main .form-grid{grid-template-columns:minmax(0,1fr)}
+  .form-grid>*,.job-header>*,.card-heading>*,.filter-actions>*{min-width:0}
+  .input-footer{display:grid;grid-template-columns:auto 1fr;gap:12px}
+  .input-footer>span{grid-column:1/-1}
+  .primary span{margin-left:4px}
+  .card{padding:16px}
+  .card-heading,.job-header{flex-wrap:wrap;gap:6px}
+  .job,.card,.note,.summary-grid a,.connection-detail,footer{overflow-wrap:anywhere}
+  .job-actions a,.job-actions button{min-height:38px;padding:8px}
+  input:not([type=checkbox]),textarea,select{font-size:16px;max-width:100%;min-width:0}
+  .header-actions{font-size:13px}
+  header:has(.logout){position:relative}
+  header:has(.logout) .brand{padding-right:84px}
+  .header-actions .logout{position:absolute;right:0;top:17px}
+  .record-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .primary,.form-actions button{min-height:44px;padding:9px 12px}
+  .login-body{display:flex;align-items:center;justify-content:center}
+}
+@media(max-width:370px){.record-filters{grid-template-columns:minmax(0,1fr)}.input-footer{grid-template-columns:minmax(0,1fr)}}

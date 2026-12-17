@@ -1,8 +1,13 @@
 name: wx2md-nas
 services:
   wx2md:
-    image: wx2md-local:1.6.1-p
+    container_name: wx2md-nas
+    image: wx2md-local:1.7.0-p
     pull_policy: never
+    environment:
+      WX2MD_LAN: "1"
+    ports:
+      - "${WX2MD_BIND_IP:-0.0.0.0}:17881:17881"
     user: "${WX2MD_UID:?Set the NAS user UID in .env}:${WX2MD_GID:?Set the NAS user GID in .env}"
     init: true
     restart: unless-stopped

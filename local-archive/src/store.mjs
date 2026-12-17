@@ -8,7 +8,13 @@ import { queryRecords, compactJob } from './record-query.mjs';
 import { ReceiptStore } from './receipt-store.mjs';
 
 export class Store {
-  constructor(filename) {
+  constructor(filename, { attach = false } = {}) {
+    // A short-lived repair process must not reset the running queue or receipts.
+    if (attach) {
+      this.db = new DatabaseSync(filename);
+      this.db.exec('PRAGMA busy_timeout=3000');
+      return;
+    }
     mkdirSync(path.dirname(filename), { recursive: true });
     this.db = new DatabaseSync(filename);
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=3000;
@@ -94,7 +100,7 @@ export class Store {
   records(filters = {}) { return queryRecords(this, filters); }
   active() { return this.db.prepare("SELECT * FROM jobs WHERE status IN ('processing','pending') ORDER BY CASE status WHEN 'processing' THEN 0 ELSE 1 END,created_at,rowid LIMIT 12").all().map(row=>compactJob(this.decode(row))); }
   stats() { return Object.fromEntries(this.db.prepare('SELECT status, COUNT(*) AS count FROM jobs GROUP BY status').all().map(row => [row.status, row.count])); }
-  pending() { return this.db.prepare("SELECT * FROM jobs WHERE status='pending' ORDER BY created_at, rowid").all().map(row => this.decode(row)); }
+  pending() { return this.db.prepare("SELECT id,url FROM jobs WHERE status='pending' ORDER BY created_at, rowid").all(); }
   claim(id) { return this.decode(this.db.prepare("UPDATE jobs SET status='processing', stage='准备保存', attempts=attempts+1, updated_at=? WHERE id=? AND status='pending' RETURNING *").get(new Date().toISOString(), id)); }
   next() { return this.decode(this.db.prepare("SELECT * FROM jobs WHERE status='pending' ORDER BY created_at LIMIT 1").get()); }
   update(id, fields) {

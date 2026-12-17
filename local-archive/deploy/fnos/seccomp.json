@@ -822,6 +822,21 @@
 				]
 			},
 			"excludes": {}
+		},
+		{
+			"names": [
+				"close_range",
+				"faccessat2",
+				"openat2"
+			],
+			"action": "SCMP_ACT_ALLOW"
+		},
+		{
+			"names": [
+				"clone3"
+			],
+			"action": "SCMP_ACT_ERRNO",
+			"errnoRet": 38
 		}
 	]
 }

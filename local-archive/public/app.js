@@ -1,3 +1,4 @@
+import {startSession, request as sessionFetch} from './session.js';
 import { picker } from './formats.js';
 import { renderJobs as renderRecordJobs } from './job-ui.js';
 const $ = id => document.getElementById(id);
@@ -6,7 +7,7 @@ const statusNames = { pending: '等待保存', processing: '正在保存', compl
 const feishuNames = { disabled: '飞书未启用', unconfigured: '飞书待配置', connecting: '飞书连接中', connected: '飞书已连接', reconnecting: '飞书正在重连', failed: '飞书连接失败', idle: '飞书待连接' };
 function toast(text, error = false) { $('toast').textContent = text; $('toast').className = error ? 'error' : ''; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6500); }
 async function api(url, data) {
-  const res = await fetch(url, { headers: { 'Content-Type': 'application/json', 'X-Wx2md-Token': token }, ...(data !== undefined ? { method: 'POST', body: JSON.stringify(data) } : {}) });
+  const res = await sessionFetch(url, { headers: { 'Content-Type': 'application/json', 'X-Wx2md-Token': token }, ...(data !== undefined ? { method: 'POST', body: JSON.stringify(data) } : {}) });
   const value = await res.json(); if (!res.ok) throw new Error(value.error || '操作失败'); return value;
 }
 function element(tag, text, className) { const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e; }
@@ -20,7 +21,7 @@ async function refresh() {
     latest = await api('/api/status');
     $('service-version').textContent = `正在运行 · v${latest.version}`;
     $('runtime-root').textContent = latest.root;
-    $('service-text').textContent = latest.busy ? `后台正在保存 ${latest.worker.active} 篇文章` : '本地工具运行中';
+    $('service-text').textContent = latest.busy ? `后台正在保存 ${latest.worker.active} 篇文章` : latest.nasMode ? 'NAS 服务运行中' : '本地工具运行中';
     $('feishu-summary').textContent = feishuNames[latest.feishu.state] || latest.feishu.state;
     $('feishu-state').textContent = feishuNames[latest.feishu.state] || latest.feishu.state;
       const receipt = latest.feishu.receipts;
@@ -32,6 +33,7 @@ async function refresh() {
       $('retry-receipts').disabled = !receipt?.enabled || !(receipt.pending || receipt.sending);
     const cap=latest.worker.capacity;
     $('capacity').textContent=cap?.mode==='auto' ? '自动 '+cap.limit+' 篇 · '+cap.reason+' · '+cap.cpus+' 线程 / 可用 '+cap.freeGiB+' GiB'+(cap.cpuPercent===null?'':' / CPU '+cap.cpuPercent+'%') : '当前并发上限 '+latest.worker.concurrency+' 篇';
+    $('memory-note').textContent = latest.nasMode ? '归档主进程占用约 '+latest.mainRssMiB+' MiB。采集进程和浏览器另计，容器总量以飞牛 Docker 为准。' : '';
     const pending = latest.stats.pending || 0;
     $('queue-note').textContent = `${pending} 篇等待 · 并发 ${latest.worker.active}/${latest.worker.concurrency}` + (latest.worker.pausedHosts.length ? ' · 网站限流，等待恢复' : '');
     const invalidCount = latest.stats.invalid || 0;
@@ -47,6 +49,11 @@ async function refresh() {
         $('stop').hidden = true;
         $('archive-dir').readOnly = true;
         $('nas-settings-note').hidden = false;
+        document.querySelector('.hero .eyebrow').textContent=latest.lan?'飞牛 NAS · 局域网管理':'飞牛 NAS · SSH 管理';
+        $('app-secret').placeholder='仅保存在 NAS';
+        $('storage-location').textContent='归档文件保存在 NAS。';
+        $('feishu-note').textContent='NAS 联网运行即可接收。请勿同时在电脑端连接同一个机器人。';
+        $('offline-note').textContent='关闭此网页不影响后台归档。飞牛停止运行期间无法接收新消息。';
       }
       formats.set(latest.config.formats);
       $('archive-dir').value = latest.config.archiveDir; $('screenshot-scale').value = latest.config.screenshotScale || 3; $('show-browser').checked = latest.config.showBrowser;
@@ -84,7 +91,7 @@ $('import-form').onsubmit = event => { event.preventDefault(); submit(event.subm
   const file = $('import-file').files[0];
   if (!file || file.size > 64*1024*1024) throw new Error('请选择不超过 64 MB 的单个网页文件。');
   const params = new URLSearchParams({url:$('import-url').value,filename:file.name,...(importJob ? {jobId:importJob} : {})});
-  const response = await fetch('/api/browser-import?'+params,{method:'POST',headers:{'X-Wx2md-Token':token,'Content-Type':'application/octet-stream'},body:file});
+  const response = await sessionFetch('/api/browser-import?'+params,{method:'POST',headers:{'X-Wx2md-Token':token,'Content-Type':'application/octet-stream'},body:file});
   const result = await response.json(); if (!response.ok) throw new Error(result.error || '导入失败');
   $('import-form').reset(); importJob = ''; $('import-note').textContent = ''; toast('已加入导入任务。生成进度在首页显示，结果在保存记录页查看。');
 }); };
@@ -99,7 +106,7 @@ $('simulate').onclick = () => submit($('simulate'), async () => { const result =
 $('open-root').onclick = () => submit($('open-root'), () => api('/api/open-archive', {}));
 $('stop').onclick = () => submit($('stop'), async () => { await api('/api/stop', {}); toast('本地工具已停止；双击启动文件可再次运行。'); });
 try {
-  token = (await (await fetch('/api/session')).json()).token; await refresh(); setInterval(refresh, 1800);
+  token = await startSession(); await refresh(); setInterval(()=>{if(!document.hidden)void refresh();}, 2500);
   if (importJob && /^[a-f0-9-]{36}$/.test(importJob)) {
     const job = await api('/api/jobs/'+importJob);
     $('import-url').value = job.resolved_url || job.url; $('import-note').textContent = '导入成功后会继续这条原任务，保留公众号迁移记录。';

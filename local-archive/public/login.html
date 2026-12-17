@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>归档管理 · wx2md NAS</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="login-body">
+<main class="login-shell">
+  <div class="brand"><span class="brand-mark">文</span><span>在线文章本地保存<small>wx2md NAS</small></span></div>
+  <section class="card login-card">
+    <h1 id="title">正在连接 NAS…</h1>
+    <p id="intro"></p>
+    <form id="access" hidden>
+      <label id="setup" hidden>一次性设置码
+        <input name="code" spellcheck="false" autocapitalize="none" autocomplete="one-time-code" placeholder="粘贴设置码">
+      </label>
+      <label id="current" hidden>当前密码<input name="current" type="password" autocomplete="current-password"></label>
+      <label><span id="prompt">管理密码</span>
+        <input name="password" type="password" minlength="12" maxlength="128" required autocomplete="current-password">
+      </label>
+      <label id="confirm" hidden>确认新密码
+        <input name="confirm" type="password" maxlength="128" autocomplete="new-password">
+      </label>
+      <label class="check"><input type="checkbox" id="reveal">显示密码</label>
+      <button class="primary" type="submit" id="submit">登录</button>
+      <a id="back" href="/" hidden>返回首页</a>
+    </form>
+    <p id="problem" role="alert" hidden></p>
+  </section>
+  <p class="login-note">仅限可信家庭网络。HTTP 连接未加密，请勿使用 NAS 账号密码或向公网开放。</p>
+</main>
+</body></html>

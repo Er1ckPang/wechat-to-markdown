@@ -1,6 +1,6 @@
 # Mac 环境安装与软件启动
 
-适用版本为 **v1.6.1.p**。
+适用版本为 **v1.7.0.p**。
 
 支持 Apple Silicon（M 系列）和 Intel 64 位 Mac。系统至少 macOS 14 Sonoma，使用 Node.js 22.13+，建议安装 **Node.js 24 LTS**。这是当前 Playwright 的系统要求与本工具 SQLite 的运行要求。[Playwright 官方要求](https://playwright.dev/docs/intro#system-requirements)、[Node.js 下载](https://nodejs.org/en/download)。
 

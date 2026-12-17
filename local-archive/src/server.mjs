@@ -1,4 +1,5 @@
-import { repairArchive } from './repair.mjs';
+import { runCapture } from './run-capture.mjs';
+import { createLanAccess } from './lan-access.mjs';
 import { formats } from './formats.mjs';
 import { toolbox } from './tools.mjs';
 import http from 'node:http';
@@ -35,7 +36,8 @@ catch (error) { if (error.code !== 'ENOENT') throw new Error('本地设置文件
 if (nasMode) Object.assign(config, { archiveDir: defaults.archiveDir, browser: 'chromium', showBrowser: false, nasMode });
 else delete config.nasMode;
 const store = new Store(path.join(dataDir, 'jobs.sqlite'));
-const port = Number(process.env.WX2MD_PORT || 17880);
+const port = Number(process.env.WX2MD_PORT || (nasMode ? 17881 : 17880));
+const lanEnabled = nasMode && process.env.WX2MD_LAN === '1';
 const origin = `http://127.0.0.1:${port}`;
 const receipts = new FeishuReceipts(store, () => config, {recordsUrl: nasMode ? '' : origin+'/records.html'});
 const worker = new Worker(store, () => config, {onSettled:()=>receipts.kick()});
@@ -46,9 +48,9 @@ await writeFile(path.join(dataDir, 'api-token.txt'), token, { mode: 0o600 });
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.bmp': 'image/bmp' };
 function json(res, status, value) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); }
 function publicConfig() { const value = structuredClone(config); value.feishu.hasSecret = !!value.feishu.appSecret; delete value.feishu.appSecret; return value; }
-function authorized(req) {
+function authorized(req, secret) {
   const supplied = String(req.headers['x-wx2md-token'] || String(req.headers.authorization || '').replace(/^Bearer /, ''));
-  return supplied.length === token.length && timingSafeEqual(Buffer.from(supplied), Buffer.from(token));
+  return Buffer.byteLength(supplied) === secret.length && timingSafeEqual(Buffer.from(supplied), Buffer.from(secret));
 }
 async function body(req) {
   const chunks = []; let size = 0;
@@ -73,20 +75,20 @@ async function serveFile(res, filename, archive = false) {
 
 let repairing = '';
 const tools=await toolbox({store,worker,dataDir,json,body});
-const server = http.createServer(async (req, res) => {
+async function handle(req, res, lanToken) {
   try {
-    if (req.headers.host !== `127.0.0.1:${port}`) return json(res, 403, { error: '请使用本机 127.0.0.1 地址。' });
-    if (req.headers.origin && req.headers.origin !== origin) return json(res, 403, { error: '不接受其他网站提交。' });
+    if (!lanToken && req.headers.host !== `127.0.0.1:${port}`) return json(res, 403, { error: '请使用本机 127.0.0.1 地址。' });
+    if (!lanToken && req.headers.origin && req.headers.origin !== origin) return json(res, 403, { error: '不接受其他网站提交。' });
     if (req.headers['sec-fetch-site'] === 'cross-site') return json(res, 403, { error: '不接受跨站访问。' });
     const url = new URL(req.url, origin);
     const pathname = url.pathname;
     if (req.method === 'GET' && pathname === '/health') return json(res, 200, { app: 'wx2md-local', version, root, ...(nasMode ? { nasMode } : {}) });
-    if (req.method === 'GET' && pathname === '/api/session') return json(res, 200, { token });
-    if (pathname.startsWith('/api/') && !authorized(req)) return json(res, 403, { error: '页面连接已过期，请刷新。' });
+    if (req.method === 'GET' && pathname === '/api/session') return json(res, 200, { token:lanToken || token, lan:!!lanToken });
+    if (pathname.startsWith('/api/') && !authorized(req,lanToken || token)) return json(res, 403, { error: '页面连接已过期，请刷新。' });
     if (req.method==='GET' && pathname.startsWith('/download/')) return await tools.download(pathname.slice(10),res);
     if (repairing && req.method==='POST' && (pathname.startsWith('/api/tools/') || pathname==='/api/stop' || pathname.startsWith('/api/jobs/'+repairing+'/'))) return json(res,409,{error:'正在修复归档，请稍后再试。'});
     if (pathname.startsWith('/api/tools/')) return await tools.handle(req,res,url,config);
-    if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
+    if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, lan:!!lanToken, mainRssMiB: Math.round(process.memoryUsage.rss()/1048576), config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
     if (req.method === 'GET' && pathname === '/api/jobs') return json(res, 200, store.records(Object.fromEntries(url.searchParams)));
     const jobDetail = /^\/api\/jobs\/([a-f0-9-]+)$/.exec(pathname);
     if (req.method === 'GET' && jobDetail) {
@@ -153,7 +155,10 @@ const server = http.createServer(async (req, res) => {
         if (repairing || tools.busy) return json(res,409,{error:'当前有其他修复或迁移任务，请稍后再试。'});
         repairing = job.id;
         try {
-          const result = await repairArchive(store,job.id,{dataDir,config,version,includeMedia:input.includeMedia===true});
+          const options={dataDir,config,version,includeMedia:input.includeMedia===true};
+          const result = nasMode
+            ? await runCapture('repair',{id:job.id,...options},()=>{},fn=>worker.captureSlot.run(fn))
+            : await (await import('./repair.mjs')).repairArchive(store,job.id,options);
           return json(res,200,result);
         } finally { repairing = ''; }
       }
@@ -192,7 +197,7 @@ const server = http.createServer(async (req, res) => {
       if (!namedOutput && !localImage && !(legacyOutput && /^(?:article\.md|markdown\.html|original(?:-singlefile)?\.html|images\.html|screenshots\.html|original(?:-\d{3})?\.png|metadata\.json|images\/\d+\.(?:png|jpg|webp|gif|svg|avif|bmp))$/.test(relative))) return json(res, 404, { error: '文件不存在。' });
       return await serveFile(res, path.join(job.output_dir, relative), true);
     }
-    if (req.method === 'GET' && ['/', '/formats.js','/tools.js','/screenshots.html','/transfer.html','/update-guide.html','/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html', '/fnos-guide.html'].includes(pathname)) {
+    if (req.method === 'GET' && ['/', '/session.js', '/formats.js','/tools.js','/screenshots.html','/transfer.html','/update-guide.html','/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html', '/fnos-guide.html'].includes(pathname)) {
       return await serveFile(res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
     }
     return json(res, 404, { error: '地址不存在。' });
@@ -200,20 +205,37 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) json(res, 400, { error: error.code === 'ENOENT' ? '文件不存在。' : error.message });
     else res.destroy();
   }
-});
+}
+const server = http.createServer(handle);
+const lanServer = lanEnabled ? http.createServer({headersTimeout:15000,connectionsCheckingInterval:5000},
+  await createLanAccess({dataDir,port,handle,servePublic:(res,file)=>serveFile(res,path.join(root,'public',file))})) : null;
+if (lanServer) {
+  lanServer.requestTimeout=2*60*60*1000;
+  lanServer.maxConnections=64;
+  lanServer.setTimeout(15*60*1000);
+}
 server.requestTimeout=2*60*60*1000;
 let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return; shuttingDown = true;
   worker.stop(); receiver.stop();
-  receipts.stop().finally(()=>server.close(() => { if (!worker.busy) { store.close(); process.exit(0); } }));
+  const close = listener => new Promise(done=>listener.close(done));
+  Promise.allSettled([receipts.stop(), close(server), ...(lanServer ? [close(lanServer)] : [])]).then(()=>{
+    if (!worker.busy && !tools.busy && !repairing) {store.close();process.exit(0);}
+  });
   setTimeout(() => process.exit(0), 5000).unref();
 }
-server.on('error', error => { console.error(error.code === 'EADDRINUSE' ? '端口已被占用；如果工具已启动，请直接打开本地页面。' : error.message); process.exit(1); });
+for (const listener of [server,lanServer].filter(Boolean)) listener.on('error', error => { console.error(error.code === 'EADDRINUSE' ? '端口已被占用；如果工具已启动，请直接打开本地页面。' : error.message); process.exit(1); });
 function started() {
   console.log(nasMode ? `NAS 归档服务 v${version} 已启动 · 管理套接字 ${socketPath}` : `在线文章本地保存已启动：${origin}`);
   worker.start(); receiver.start();receipts.start();
 }
-if (socketPath) server.listen(socketPath, started);
+if (socketPath) server.listen(socketPath, () => {
+  if (!lanServer) return started();
+  lanServer.listen(port, '0.0.0.0', () => {
+    console.log('局域网管理已启用，端口 '+port+'。首次设置码见 data/admin-setup.txt。请勿开放到公网。');
+    started();
+  });
+});
 else server.listen(port, '127.0.0.1', started);
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);

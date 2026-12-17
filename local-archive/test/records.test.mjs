@@ -46,7 +46,7 @@ test('记录页在真实浏览器中筛选、翻页、跳转、清空及后退�
   for(let n=0;n<25;n++){const job=store.enqueue(`https://mp.weixin.qq.com/s/ui-fixture-${n}`).job;store.update(job.id,{title:`文章 ${n}`,status:n===0?'invalid':'completed',error:n===0?'作者已删除':null,metadata:{site:'wechat',account:'示例作者'}});}
   const verification=store.list().find(job=>job.title==='文章 1');store.update(verification.id,{status:'needs_manual',metadata:{site:'wechat',requires_verification:true}});
   const pending=store.enqueue('https://mp.weixin.qq.com/s/ui-active').job;
-  const publicFiles=new Set(['index.html','formats.js','app.js','job-ui.js','records.html','records.js','style.css']),errors=[];let upload;
+  const publicFiles=new Set(['index.html','session.js','formats.js','app.js','job-ui.js','records.html','records.js','style.css']),errors=[];let upload;
   const server=http.createServer(async(req,res)=>{
     try{
       const url=new URL(req.url,'http://127.0.0.1'),file=url.pathname==='/'?'index.html':url.pathname.slice(1);

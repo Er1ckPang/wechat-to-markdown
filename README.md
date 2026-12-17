@@ -1,4 +1,4 @@
-# 在线文章本地保存 · wx2md Local v1.6.1.p
+# 在线文章本地保存 · wx2md Local v1.7.0.p
 
 ## 简介
 
@@ -39,12 +39,12 @@
 
 ```sh
 sh prepare.sh
-docker load -i wx2md-local-1.6.1-p-slim-amd64.tar
+docker load -i wx2md-local-1.7.0-p-slim-amd64.tar
 docker compose up -d --no-build --pull never
 sh check.sh
 ```
 
-在电脑执行准备脚本输出的 SSH 隧道命令，打开 [NAS 管理页](http://127.0.0.1:17881/)。管理接口仅通过本机或私有套接字提供。请勿同时让两个服务接收同一飞书应用。
+默认容器名为 wx2md-nas。在可信家庭网络中用手机或电脑打开 `http://NAS内网IPv4:17881/`。第一次从部署目录的 `data/admin-setup.txt` 读取一次性码，设置独立管理密码。HTTP 未加密，请勿向公网开放。仅用 SSH 时改选 `compose-ssh.yml`，通过隧道打开 [NAS 管理页](http://127.0.0.1:17881/)。请勿同时让两个服务接收同一飞书应用。
 
 从源码构建时，在 `local-archive` 目录安装好 Node 24、pnpm 11、Python 3.11+。使用 `python deploy/fnos/build-slim.py` 一次生成桌面、增量和飞牛离线包。可复用已校验的旧 Slim 层。首次没有缓存时还需 Docker 和联网下载配套环境。见 [飞牛安装](local-archive/FNOS_GUIDE.md) 与 [迁移、升级和回退](local-archive/UPDATE_GUIDE.md)。
 

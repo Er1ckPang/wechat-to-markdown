@@ -1,9 +1,9 @@
-# 迁移、增量更新与回退 · v1.6.1.p
+# 迁移、增量更新与回退 · v1.7.0.p
 
 ## 选择适合的方式
 
 - 保留旧软件、换设备、换系统或想精简已有归档时，解压新版到空目录，启动新服务，使用下方的导入导出。旧文件不会被删除。
-- 本版桌面增量包适用于 v1.4.0.p、v1.5.0.p、v1.5.1.p 或 v1.6.0.p。飞牛增量包面向 v1.6.0.p 离线版、Slim 版或增量版。更新包含 jsQR，复用原来的浏览器和 Node。
+- 本版桌面增量包适用于 v1.4.0.p、v1.5.0.p、v1.5.1.p、v1.6.0.p 或 v1.6.1.p。飞牛增量包面向 v1.6.0.p 和 v1.6.1.p 离线版、Slim 版或增量版。更新包含 jsQR，复用原来的浏览器和 Node。
 - 更新需要短暂停机。等活跃任务及导入导出完成，备份旧目录和归档。更新期间暂停向机器人发消息。新版本不会自动删除旧图片或长图。配置和飞书密钥保留在原设备，跨设备迁移需单独配置。
 
 ## 迁移旧库
@@ -17,7 +17,7 @@
 
 ## Windows / macOS 增量包
 
-解压 wx2md-update-v1.6.1.p.zip，在解压后的更新目录运行。以下路径换成自己的旧软件目录。先关闭旧版，仍在运行时脚本会拒绝更新。
+解压 wx2md-update-v1.7.0.p.zip，在解压后的更新目录运行。以下路径换成自己的旧软件目录。先关闭旧版，仍在运行时脚本会拒绝更新。
 
 ```powershell
 node apply.mjs "D:\工具\旧版\local-archive" --check
@@ -28,11 +28,15 @@ Mac 同样用 node，路径改成类似 /Users/me/wx2md/local-archive。脚本�
 
 ## 飞牛离线版增量包
 
+原始离线 Compose 可使用下列命令。默认增加容器名 wx2md-nas 和局域网管理端口 17881，HTTP 未加密，限可信家庭网络。若仅用 SSH，在下面两条 sh 命令前都加 WX2MD_LAN=0 和空格。已有自定义端口、容器名、环境变量或由飞牛编辑器单独管理的项目，请优先使用完整镜像在原项目上升级，详见 [飞牛指南](fnos-guide.html)。
+
 解压更新包到同级的新目录。进入原有 docker-compose.yml 和 .env 所在的项目目录，使用有 Docker 权限且能读取 data 的 NAS 账号执行。要求 Docker Compose v2 支持 --wait 和 BuildKit。
 
 ```sh
-sh ../wx2md-update-v1.6.1.p/update-fnos.sh --check
-sh ../wx2md-update-v1.6.1.p/update-fnos.sh
+sh ../wx2md-update-v1.7.0.p/update-fnos.sh --check
+sh ../wx2md-update-v1.7.0.p/update-fnos.sh
 ```
+
+切换成功后通过 http://NAS内网IPv4:17881/ 访问，使用 data/admin-setup.txt 内的一次性码完成首次设密。仅 SSH 模式继续沿用原隧道。
 
 检查步骤只构建本地增量层和核验组件，沿用旧镜像，不下载浏览器。正式执行会停止服务、备份配置和 data，再切换 Compose 并检查服务和浏览器，失败时切回原 Compose。归档挂载不变。手动回退可在原项目停止服务，将 .updates/时间/docker-compose.yml 复制回项目，执行 docker compose up -d --no-build --pull never。数据库仅增加字段，通常不需还原 data.tar。原镜像先保留。在线挂载版或更早的飞牛版本建议完整包换目录升级，参见 FNOS_GUIDE.md。

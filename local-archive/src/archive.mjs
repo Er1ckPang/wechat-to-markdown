@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { inspectAssets } from './assets.mjs';
 import { collectMedia, embedMedia, verifyMedia } from './media.mjs';
 import { formats, profiles } from './formats.mjs';
@@ -278,6 +280,15 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
       if (embeddedHtml.linked < article.images.filter(image => mapping[image.src]).length) warnings.push('部分 HTML 图片未能替换为下载到的原图。');
       await writeFile(path.join(stageDirectory, fileNames.html), embeddedHtml.html, 'utf8');
 
+      // The live DOM and source image cache are no longer needed. Keep a blank
+      // page for the inert Markdown transformation after offline image recovery.
+      if (config.nasMode) {
+        await page.close();
+        page = await context.newPage();
+        cache.clear();
+        for (const url of Object.keys(embeddedMapping)) delete embeddedMapping[url];
+        embeddedHtml.html = '';
+      }
       onStage('检查离线文件');
       const offlinePage = await context.newPage();
       await offlinePage.route('**/*', route => /^https?:/.test(route.request().url()) ? route.abort() : route.continue());
@@ -373,9 +384,16 @@ export async function archiveArticle(job, config, onStage = () => {}, testOption
     for (const key of Object.keys(fileNames)) if (!want(key)) delete fileNames[key];
     const fileInfo = {};
     for (const name of [fileNames.markdown, fileNames.html, ...screenshotFiles, ...imageFiles.map(image => image.path)].filter(Boolean)) {
-      const bytes = await readFile(path.join(stageDirectory, name));
-      if (!bytes.length) throw new Error(`${name} 文件为空。`);
-      fileInfo[name] = { bytes: bytes.length, sha256: hash(bytes), ...(name.endsWith('.png') ? { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) } : {}) };
+      const digest = createHash('sha256');
+      let bytes = 0, dimensions = {};
+      for await (const chunk of createReadStream(path.join(stageDirectory,name))) {
+        if (bytes===0 && name.endsWith('.png') && chunk.length>=24)
+          dimensions = {width:chunk.readUInt32BE(16),height:chunk.readUInt32BE(20)};
+        digest.update(chunk);
+        bytes += chunk.length;
+      }
+      if (!bytes) throw new Error(name+' 文件为空。');
+      fileInfo[name] = {bytes,sha256:digest.digest('hex'),...dimensions};
     }
     const metadata = {
       format_version: 4, formats: selected, tool: 'wx2md-local', tool_version: toolVersion, status: warnings.length ? 'partial' : 'completed',

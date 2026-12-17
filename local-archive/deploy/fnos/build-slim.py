@@ -41,7 +41,7 @@ def write(tar, name, src):
 
 
 SYSTEM_SHA = "dba6243e2c075e6a5f7406414b9b4c298123134854947d4edb9d155a52a13084"
-BASE_NAME = "wx2md-fnos-v1.5.1.p-slim-amd64.zip"
+BASE_NAME = "wx2md-fnos-v1.6.1.p-slim-amd64.zip"
 
 
 def system_layer(base, work, offline):
@@ -64,7 +64,7 @@ def system_layer(base, work, offline):
     if offline:
         raise SystemExit("Missing verified slim ZIP for offline build: " + str(base))
     if not shutil.which("docker"):
-        raise SystemExit("Install Docker or pass --base <1.5.1.p-slim-amd64.zip>")
+        raise SystemExit("Install Docker or pass --base <1.6.1.p-slim-amd64.zip>")
     deps = work / "python-libs"
     subprocess.run(
         [sys.executable, "-m", "pip", "install", "--target", str(deps), "--no-deps", "pyelftools==0.32"],
@@ -106,7 +106,7 @@ def build_image(app, system, work):
     version = VERSION + "-slim"
     image = "wx2md-local:" + version
     archive = work / ("wx2md-local-" + version + "-amd64.tar")
-    created = "2026-12-15T00:00:00Z"
+    created = "2026-12-17T00:00:00Z"
     cfg = {
         "os": "linux",
         "architecture": "amd64",
@@ -269,6 +269,7 @@ def client_packages(app, work, out):
         if name.startswith("scripts/") or name in extra or file.name.endswith("_GUIDE.md"):
             transfer_file(file, payload / name)
     transfer_file(DEPLOY / "seccomp.json", update / "seccomp.json")
+    transfer_file(DEPLOY / "health.mjs", update / "health.mjs")
     for f in ("apply.mjs", "update-fnos.sh"):
         dest = update / f
         dest.write_text(
@@ -276,13 +277,13 @@ def client_packages(app, work, out):
             encoding="utf8",
             newline="\n",
         )
-    (update / "Dockerfile.delta").write_bytes(b"ARG BASE\nFROM $BASE\nCOPY --chmod=755 . /app/\n")
+    (update / "Dockerfile.delta").write_bytes(b"ARG BASE\nFROM $BASE\nCOPY --chmod=755 payload/ /app/\nCOPY health.mjs /app/deploy/fnos/health.mjs\n")
     files = {
         f.relative_to(payload).as_posix(): hexdigest(f) for f in sorted(payload.rglob("*")) if f.is_file()
     }
     manifest = {
         "version": VERSION,
-        "from": ["1.4.0-p", "1.5.0-p", "1.5.1-p", "1.6.0-p"],
+        "from": ["1.4.0-p", "1.5.0-p", "1.5.1-p", "1.6.0-p", "1.6.1-p"],
         "playwright": BROWSER,
         "files": files,
     }

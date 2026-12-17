@@ -1,4 +1,5 @@
-import * as lark from '@larksuiteoapi/node-sdk';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { stat, readFile } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -92,7 +93,9 @@ export function buildReceiptParts(jobs, rejection='', maxBytes=12000, recordsUrl
   return sections.map((body,index)=>`${header}${sections.length>1?`\n第 ${index+1}/${sections.length} 部分`:''}\n\n${body}`);
 }
 
-export function createReceiptClient(config, request=options=>lark.defaultHttpInstance.request({...options,timeout:15000})) {
+export function createReceiptClient(config, request) {
+  const lark = require('@larksuiteoapi/node-sdk');
+  request ??= options=>lark.defaultHttpInstance.request({...options,timeout:15000});
   return new lark.Client({appId:config.appId,appSecret:config.appSecret,domain:lark.Domain.Feishu,logger:quietLogger,
     httpInstance:{request,post:(url,data,options={})=>request({...options,url,data,method:'post'})}});
 }
@@ -116,7 +119,8 @@ export class FeishuReceipts {
     for (const receipt of this.store.receipts.waiting(config.appId)) {
       const jobs=this.store.receipts.jobs(receipt.id);
       if (!receipt.rejection && (!jobs.length || jobs.some(job=>!terminalStates.has(job.status)))) continue;
-      const checked=await Promise.all(jobs.map(inspectReceiptJob));
+      const checked=[];
+      for (const job of jobs) checked.push(await inspectReceiptJob(job));
       this.store.receipts.freeze(receipt.id,jobs,buildReceiptParts(checked,receipt.rejection,12000,this.recordsUrl));
     }
     for (const candidate of this.store.receipts.due(config.appId,this.now())) {

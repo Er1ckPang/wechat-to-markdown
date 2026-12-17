@@ -1,5 +1,3 @@
-import jsQR from 'jsqr';
-import { PNG } from 'pngjs';
 import { articleUrl } from './urls.mjs';
 
 // Run on offline data only. Never fetch a URL found in an image.
@@ -50,6 +48,8 @@ export async function inspectAssets(page, targets = [], baseUrl = undefined) {
     if (row.data) for (const url of row.urls) recovered.set(url.split('#')[0], row);
     if (!row.png) continue;
     try {
+      const {default:jsQR} = await import('jsqr');
+      const {PNG} = await import('pngjs');
       const { data, width, height } = PNG.sync.read(Buffer.from(row.png, 'base64'));
       const raw = jsQR(new Uint8ClampedArray(data), width, height, { inversionAttempts: 'dontInvert' })?.data;
       if (!raw || raw.length > 2048) continue;

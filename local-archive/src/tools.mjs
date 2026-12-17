@@ -4,8 +4,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
-import { exportZip, importRecords } from './transfer.mjs';
-import { convert } from './convert.mjs';
+import { runCapture } from './run-capture.mjs';
 
 async function receive(req, filename, limit) {
   let n = 0;
@@ -90,10 +89,12 @@ export async function toolbox({ store, worker, dataDir, json, body }) {
         };
         if (type === 'export') {
           const file = path.join(dir, 'wx2md-' + new Date().toISOString().slice(0, 10) + '.zip');
+          const {exportZip} = await import('./transfer.mjs');
           task.result = await exportZip(store, opts.filters || {}, opts.selection, file, progress);
           offer(file);
         } else if (type === 'import') {
           if (!zip && config.nasMode) throw new Error('飞牛请从桌面端导出迁移 ZIP 后上传。');
+          const {importRecords} = await import('./transfer.mjs');
           task.result = await importRecords(
             store,
             config.archiveDir,
@@ -101,17 +102,15 @@ export async function toolbox({ store, worker, dataDir, json, body }) {
             progress
           );
         } else {
-          const result = await convert({
+          const result = await runCapture('convert', {
             input,
             job: opts.job ? store.get(opts.job) : null,
             link: opts.link,
             names: opts.names || [],
             scale: opts.scale,
             directory: dir,
-            config,
-            slot: (fn) => worker.captureSlot.run(fn),
-            progress
-          });
+            config
+          }, progress, fn => worker.captureSlot.run(fn));
           task.warnings = result.warnings;
           result.files.forEach(offer);
         }

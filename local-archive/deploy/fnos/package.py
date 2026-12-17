@@ -69,11 +69,13 @@ def compose(online):
         raise ValueError("Check the offline image tag and pull policy")
     if not online:
         return template
+    template = template.replace('    environment:\n      WX2MD_LAN: "1"\n', '')
     runtime = f"""    image: {BASE}
     working_dir: /app
     command: ["node", "--no-warnings", "src/server.mjs"]
     environment:
       WX2MD_NAS: "1"
+      WX2MD_LAN: "1"
       WX2MD_PORT: "17881"
       WX2MD_BROWSER: chromium
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
@@ -108,11 +110,17 @@ def create_zip(out, app, image_tar=None, slim=False):
             copy(ROOT / file, root / file)
         for file in ("prepare.sh", "check.sh"):
             (root / file).write_text((DEPLOY / file).read_text(encoding="utf8"), encoding="utf8", newline="\n")
-        (root / "docker-compose.yml").write_text(compose(online).replace(IMAGE, IMAGE+"-slim") if slim else compose(online), encoding="utf8", newline="\n")
+        service = compose(online).replace(IMAGE, IMAGE+"-slim") if slim else compose(online)
+        (root / "docker-compose.yml").write_text(service, encoding="utf8", newline="\n")
+        private = service.replace('      WX2MD_LAN: "1"', '      WX2MD_LAN: "0"').replace(
+            '    ports:\n      - "${WX2MD_BIND_IP:-0.0.0.0}:17881:17881"\n', '')
+        if 'ports:' in private or 'WX2MD_LAN: "0"' not in private:
+            raise ValueError("Verify SSH-only Compose")
+        (root / "compose-ssh.yml").write_text(private, encoding="utf8", newline="\n")
         mode = "在线版，保留 app 文件夹，只拉取微软官方镜像。" if online else (
             "Intel / AMD 离线版，请先导入 " + image_tar.name + "。")
         (root / "先读我.txt").write_text(
-            mode + "\n请打开 public/fnos-guide.html，按第 2 节操作。两种包选一个使用。\n"
+            mode + "\n请打开 public/fnos-guide.html，新安装按第 2 节操作，旧版请看开头的原地升级。\n默认容器名 wx2md-nas。可信内网访问 http://NAS内网IPv4:17881/，一次性设置码见 data/admin-setup.txt。\nHTTP 未加密，切勿映射到公网。仅用 SSH 时选 compose-ssh.yml，两个配置只启一个。\n"
             "请勿将飞书 App Secret 写进 Compose。请勿同时运行两份接收同一飞书应用消息的服务。\n",
             encoding="utf-8-sig")
         result = out / (name + ".zip")

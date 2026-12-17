@@ -1,4 +1,8 @@
-import { archiveArticle, NeedsManualError, InvalidArticleError } from './archive.mjs';
+import { NeedsManualError, InvalidArticleError } from './link-state.mjs';
+import { runCapture } from './run-capture.mjs';
+function archiveArticle(job,config,progress,{withCaptureSlot}) {
+  return runCapture('archive', {job,config}, progress, withCaptureSlot);
+}
 import { capacityMonitor } from './capacity.mjs';
 import { CaptureSlot } from './limits.mjs';
 import { recordFailure, friendlyError } from './diagnostics.mjs';
@@ -27,6 +31,8 @@ export class Worker {
     if (this.stopped) return;
     clearTimeout(this.wakeTimer); this.wakeTimer = null;
     const limit = this.capacity(this.getConfig()).limit;
+    if (this.active.size >= limit) return;
+    for (const [host,until] of this.hostReady) if (until <= this.now()) this.hostReady.delete(host);
     let earliest = Infinity;
     for (const candidate of this.store.pending()) {
       if (this.active.size >= limit) break;

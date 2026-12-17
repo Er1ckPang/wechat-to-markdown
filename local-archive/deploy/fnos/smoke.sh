@@ -39,7 +39,12 @@ api() {
 }
 [[ "$(stat -c '%a' data/admin.sock)" = 700 ]]
 api /health | jq -e '.nasMode and .app == "wx2md-local"'
-docker compose exec -T wx2md node -e 'fetch("http://127.0.0.1:17881/health").then(() => process.exit(1), error => { if (error.cause?.code !== "ECONNREFUSED") throw error; })'
+lan=http://127.0.0.1:17881
+test "$(curl -sS -o /dev/null -w '%{http_code}' "$lan/api/session")" = 401
+test -s data/admin-setup.txt
+test "$(stat -c '%a' data/admin-setup.txt)" = 600
+test "$(docker inspect --format '{{.Name}}' wx2md-nas)" = /wx2md-nas
+curl -fsS "$lan/auth/status" | jq -e '.setup and (.signedIn | not)'
 test "$(curl -sS --unix-socket data/admin.sock -H 'Origin: https://example.test' -o /dev/null -w '%{http_code}' http://127.0.0.1:17881/api/session)" = 403
 token=$(api /api/session | jq -er '.token')
 auth=(-H "X-Wx2md-Token: ${token}")

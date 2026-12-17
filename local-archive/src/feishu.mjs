@@ -1,4 +1,5 @@
-import * as lark from '@larksuiteoapi/node-sdk';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
 import { extractArticleUrls } from './urls.mjs';
 import { MAX_BATCH_SIZE } from './limits.mjs';
 
@@ -62,6 +63,7 @@ export class FeishuReceiver {
     const redact = error => String(error?.message || error || '连接失败').replaceAll(config.appSecret, '[已隐藏]').slice(0, 500);
     // SDK logs are discarded so HTTP credential payloads never appear in logs.
     const logger = { trace() {}, debug() {}, info() {}, warn() {}, error() {} };
+    const lark = require('@larksuiteoapi/node-sdk');
     const client = new lark.WSClient({
       appId: config.appId, appSecret: config.appSecret, domain: lark.Domain.Feishu,
       autoReconnect: true, logger, handshakeTimeoutMs: 15000, wsConfig: { pingTimeout: 30 },

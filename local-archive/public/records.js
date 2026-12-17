@@ -1,9 +1,10 @@
+import {startSession, request as sessionFetch} from './session.js';
 import { renderJobs } from './job-ui.js';
 const $ = id => document.getElementById(id), form = $('filters');
 let token='', query=new URLSearchParams(location.search), result, lastJobs='', lastFacets='', sequence=0, controller, toastTimer;
 function toast(text) { $('toast').textContent=text; $('toast').className='error'; $('toast').hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,6500); }
 async function api(url,data,signal) {
-  const response=await fetch(url,{signal,headers:{'Content-Type':'application/json','X-Wx2md-Token':token},...(data!==undefined?{method:'POST',body:JSON.stringify(data)}:{})});
+  const response=await sessionFetch(url,{signal,headers:{'Content-Type':'application/json','X-Wx2md-Token':token},...(data!==undefined?{method:'POST',body:JSON.stringify(data)}:{})});
   const value=await response.json(); if(!response.ok)throw new Error(value.error || '查询失败'); return value;
 }
 function fillForm() { form.reset(); for(const key of ['status','site','source','account','author','tag','category'])form.elements.namedItem(key).dataset.facetReady=''; for(const [key,value]of query)if(form.elements.namedItem(key))form.elements.namedItem(key).value=value; }
@@ -46,4 +47,4 @@ $('prev').onclick=()=>result && move(result.page-1); $('next').onclick=()=>resul
 $('jump-form').onsubmit=event=>{event.preventDefault();if(result)move(Math.max(1,Math.min(result.pages,Number($('jump-page').value) || 1)));};
 window.onpopstate=()=>{query=new URLSearchParams(location.search);fillForm();lastFacets='';void refresh();};
 fillForm();
-try{token=(await (await fetch('/api/session')).json()).token;await refresh();setInterval(()=>{if(!document.hidden)void refresh();},5000);}catch(error){toast(error.message);}
+try{token=await startSession();await refresh();setInterval(()=>{if(!document.hidden)void refresh();},5000);}catch(error){toast(error.message);}
