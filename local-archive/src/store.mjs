@@ -6,6 +6,7 @@ import { articleUrl, articleKey } from './urls.mjs';
 import { validateBatch } from './limits.mjs';
 import { queryRecords, compactJob } from './record-query.mjs';
 import { ReceiptStore } from './receipt-store.mjs';
+import { requireUnlinked } from './record-actions.mjs';
 
 export class Store {
   constructor(filename, { attach = false } = {}) {
@@ -114,6 +115,8 @@ export class Store {
   retry(id, { verification = false } = {}) {
     const job = this.get(id);
     if (!job) throw new Error('任务不存在。');
+    if (['handled','linked'].includes(job.status)) throw new Error('请先撤销处理再重试。');
+    requireUnlinked(this,id);
     if (['pending', 'processing'].includes(job.status)) throw new Error('这个任务正在等待或保存中。');
     if (verification && (!['needs_manual','failed'].includes(job.status) || !job.metadata?.requires_verification)) throw new Error('这个任务不需要微信访问验证。');
     const metadata = job.status === 'invalid' ? null : job.metadata ? { ...job.metadata } : null;

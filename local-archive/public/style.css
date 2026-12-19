@@ -69,3 +69,14 @@ dialog h2,#details,#progress,.tool-main p{overflow-wrap:anywhere}dialog::backdro
   .login-body{display:flex;align-items:center;justify-content:center}
 }
 @media(max-width:370px){.record-filters{grid-template-columns:minmax(0,1fr)}.input-footer{grid-template-columns:minmax(0,1fr)}}
+.record-dialog{width:min(490px,94vw);max-height:90dvh}
+.record-dialog form{display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.record-dialog :is(p,h2){margin:0;overflow-wrap:anywhere}
+.record-dialog label{display:grid;gap:5px;color:var(--ink);font-size:14px;min-width:0}
+.record-dialog :is(select,input){display:block;min-width:0;width:100%;max-width:100%;font-size:16px}
+.record-dialog .form-actions{justify-content:flex-end;flex-wrap:wrap;gap:10px}
+.record-dialog .error-text:empty{display:none}
+.record-dialog .primary.remove-record{background:#963e37;color:white}
+.job-actions button.delete-record{color:#983e35}
+.resolution-summary{color:var(--green);overflow-wrap:anywhere;font-size:14px}
+.resolution-summary a{text-decoration:underline;text-underline-offset:3px}

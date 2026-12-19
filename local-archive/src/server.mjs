@@ -18,6 +18,7 @@ import { validateBatch, concurrency, MAX_BATCH_SIZE } from './limits.mjs';
 import { receiveImport, removeImport } from './browser-import.mjs';
 import { FeishuReceipts } from './feishu-receipts.mjs';
 import { prepareNasSocket } from './nas.mjs';
+import { archiveChoices, changeRecord } from './record-actions.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const packageInfo = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -90,6 +91,17 @@ async function handle(req, res, lanToken) {
     if (pathname.startsWith('/api/tools/')) return await tools.handle(req,res,url,config);
     if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, lan:!!lanToken, mainRssMiB: Math.round(process.memoryUsage.rss()/1048576), config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
     if (req.method === 'GET' && pathname === '/api/jobs') return json(res, 200, store.records(Object.fromEntries(url.searchParams)));
+    const recordAction = /^\/api\/jobs\/([a-f0-9-]+)\/(matches|link|handle|reopen|delete)$/.exec(pathname);
+    if (recordAction) {
+      const [,id,action] = recordAction;
+      const job = store.get(id);
+      if (!job) return json(res,404,{error:'记录不存在，请刷新。'});
+      if (req.method === 'GET' && action === 'matches') return json(res,200,{choices:await archiveChoices(store,job)});
+      if (req.method !== 'POST' || action === 'matches') return json(res,405,{error:'请求方式不支持。'});
+      const input = await body(req);
+      if (tools.busy || repairing) return json(res,409,{error:'正在导入、导出、转换或修复，请稍后再操作。'});
+      return json(res,200,await changeRecord(store,id,action,input));
+    }
     const jobDetail = /^\/api\/jobs\/([a-f0-9-]+)$/.exec(pathname);
     if (req.method === 'GET' && jobDetail) {
       const job = store.get(jobDetail[1]); if (!job) return json(res,404,{error:'任务不存在。'});

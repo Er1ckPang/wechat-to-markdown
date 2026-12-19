@@ -1,7 +1,7 @@
 import { describeAssets } from './assets.mjs';
 import { siteNames } from './urls.mjs';
 export const MAX_RECORDS = 10000;
-export const STATUS_NAMES = { draft:'未启动归档', pending:'排队中', processing:'正在保存', completed:'已归档', partial:'已归档 · 有提示', invalid:'链接已失效', failed:'保存失败', needs_manual:'需要人工确认' };
+export const STATUS_NAMES = { draft:'未启动归档', pending:'排队中', processing:'正在保存', completed:'已归档', partial:'已归档 · 有提示', invalid:'链接已失效', failed:'保存失败', needs_manual:'需要人工确认', linked:'已完成 · 已关联', handled:'手动已处理' };
 export const SITE_NAMES = siteNames;
 export const SOURCE_NAMES = { manual:'手动保存', feishu:'飞书消息', 'message-test':'消息入口测试', 'user-example':'示例文章', 'browser-import':'普通浏览器导入' };
 const site = `COALESCE(NULLIF(json_extract(metadata,'$.site'),''),CASE WHEN url LIKE 'https://mp.weixin.qq.com/%' THEN 'wechat' WHEN url LIKE 'https://%.zhihu.com/%' OR url LIKE 'https://zhihu.com/%' THEN 'zhihu' WHEN url LIKE 'https://%.csdn.net/%' THEN 'csdn' WHEN url LIKE 'https://%.cnblogs.com/%' OR url LIKE 'https://cnblogs.com/%' THEN 'cnblogs' ELSE 'web' END)`;
@@ -22,6 +22,7 @@ function date(value, end = false) {
 export function compactJob(job) {
   if (!job.metadata) return job;
   const metadata = {};
+  if (['linked','handled'].includes(job.status)) metadata.resolution=job.metadata.resolution;
   for (const key of ['formats','site','site_name','account','author','tool_version','format_version','file_names','migrations','resolved_url','warnings','requires_verification','browser_import','markdown_viewer','image_gallery','html_files','screenshot_viewer','screenshots']) {
     if (job.metadata[key] !== undefined) metadata[key] = job.metadata[key];
   }
@@ -33,6 +34,7 @@ export function queryRecords(store, input = {}, allIds = false) {
   const where = [], values = [];
   const filters = { category:input.category || '', tag:input.tag || '', author:input.author || '', q:String(input.q || '').trim(), group:input.group || '', status:input.status || '', site:input.site || '', source:input.source || '', account:input.account || '', from:input.from || '', to:input.to || '', sort:input.sort || 'newest' };
   const groups = { saved:['completed','partial'], active:['pending','processing'], attention:['failed','invalid','needs_manual','partial'] };
+  if (input.id) {where.push('id=?'); values.push(String(input.id));}
   if (filters.group) {
     if (!Object.hasOwn(groups,filters.group)) throw new Error('记录分类无效。');
     where.push(`status IN (${groups[filters.group].map(()=>'?').join(',')})`); values.push(...groups[filters.group]);

@@ -101,6 +101,11 @@ function cleanMeta(m) {
       delete result.resolved_url;
     }
   if (!Array.isArray(result.warnings)) result.warnings = [];
+  if (['failed','needs_manual','invalid'].includes(m.resolution?.status) && !m.resolution.target) {
+    const r=m.resolution;
+    result.resolution={status:r.status,stage:String(r.stage||'').slice(0,200),error:String(r.error||'').slice(0,2000),
+      note:String(r.note||'').slice(0,200),at:date(r.at)};
+  }
   return result;
 }
 function selectedMeta(row, chosen, files) {
@@ -192,8 +197,10 @@ function portableRow(row) {
   };
 }
 export async function exportZip(store, filters, selection, dest, progress = () => {}) {
-  const chosen = formats(selection),
-    ids = queryRecords(store, filters, true);
+  const chosen = formats(selection);
+  // A link refers to one archive. Never emit a dangling local job ID or duplicate its files.
+  const aliases = new Map(store.db.prepare("SELECT id,json_extract(metadata,'$.resolution.target') target FROM jobs WHERE status='linked'").all().map(r=>[r.id,r.target]));
+  const ids = [...new Set(queryRecords(store, filters, true).map(id=>aliases.get(id)||id))];
   if (!ids.length) throw new Error('当前条件下没有记录。');
   const zip = new yazl.ZipFile(),
     output = createWriteStream(dest, { flags: 'wx', mode: 0o600 });
@@ -515,7 +522,7 @@ export async function importRecords(store, root, { zip, source, selection }, pro
           await rename(temp, output);
           published = true;
           temp = null;
-        } else if (!['invalid', 'needs_manual', 'failed'].includes(status)) status = 'draft';
+        } else if (!['invalid', 'needs_manual', 'failed'].includes(status) && !(status==='handled' && metadata.resolution)) status = 'draft';
         store.db.exec('BEGIN IMMEDIATE');
         try {
           store.db
