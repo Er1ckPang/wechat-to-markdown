@@ -1,10 +1,10 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>迁移和增量升级 · wx2md Local</title><style>
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#243429;font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:940px;margin:auto;padding:35px 30px 70px}a{color:#276448}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;font-size:22px}code{background:#e8eee4;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}pre{background:#223a2b;color:#eaf2e8;border-radius:8px;padding:18px;overflow:auto}pre code{background:none;overflow-wrap:normal;padding:0}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #dce3d9;text-align:left;padding:10px}th{background:#e9eee5}li{margin:9px 0}nav{display:flex;gap:20px;border-bottom:1px solid #dce3d9;padding-bottom:15px}@media(max-width:600px){main{padding:24px 18px}h1{font-size:25px}table{font-size:13px}}
-</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17880/">打开本地工具</a></nav><h1>迁移、增量更新与回退 · v1.7.0.p</h1>
+</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17880/">打开本地工具</a></nav><h1>迁移、增量更新与回退 · v1.8.1.p</h1>
 <h2>选择适合的方式</h2>
 <ul>
 <li>保留旧软件、换设备、换系统或想精简已有归档时，解压新版到空目录，启动新服务，使用下方的导入导出。旧文件不会被删除。</li>
-<li>本版桌面增量包适用于 v1.4.0.p、v1.5.0.p、v1.5.1.p、v1.6.0.p 或 v1.6.1.p。飞牛增量包面向 v1.6.0.p 和 v1.6.1.p 离线版、Slim 版或增量版。更新包含 jsQR，复用原来的浏览器和 Node。</li>
+<li>本版桌面增量包适用于 v1.4.0.p、v1.5.0.p、v1.5.1.p、v1.6.0.p、v1.6.1.p 或 v1.7.0.p。飞牛从 v1.7.0.p 升级请加载完整离线包的 TAR 后在原项目更新镜像标签。飞牛增量包面向 v1.6.0.p 和 v1.6.1.p 离线版、Slim 版或增量版。更新包含 jsQR，复用原来的浏览器和 Node。</li>
 <li>更新需要短暂停机。等活跃任务及导入导出完成，备份旧目录和归档。更新期间暂停向机器人发消息。新版本不会自动删除旧图片或长图。配置和飞书密钥保留在原设备，跨设备迁移需单独配置。</li>
 </ul>
 <h2>迁移旧库</h2>
@@ -17,7 +17,7 @@
 <li>ZIP 保留文章链接、必要索引、标签和所选文件，不含工具配置、消息队列或数据库。链接和正文可能含个人信息，请私下保存。每个文件上限 2 GiB，上传包上限 128 GiB，解压总量 256 GiB。为临时 ZIP 和目标归档预留空间，超大库按日期分包。解压或浏览外来 HTML 前先确认来源。</li>
 </ol>
 <h2>Windows / macOS 增量包</h2>
-<p>解压 wx2md-update-v1.7.0.p.zip，在解压后的更新目录运行。以下路径换成自己的旧软件目录。先关闭旧版，仍在运行时脚本会拒绝更新。</p>
+<p>解压 wx2md-update-v1.8.1.p.zip，在解压后的更新目录运行。以下路径换成自己的旧软件目录。先关闭旧版，仍在运行时脚本会拒绝更新。</p>
 <pre><code class="language-powershell">node apply.mjs &quot;D:\工具\旧版\local-archive&quot; --check
 node apply.mjs &quot;D:\工具\旧版\local-archive&quot;
 </code></pre>
@@ -25,8 +25,8 @@ node apply.mjs &quot;D:\工具\旧版\local-archive&quot;
 <h2>飞牛离线版增量包</h2>
 <p>原始离线 Compose 可使用下列命令。默认增加容器名 wx2md-nas 和局域网管理端口 17881，HTTP 未加密，限可信家庭网络。若仅用 SSH，在下面两条 sh 命令前都加 WX2MD_LAN=0 和空格。已有自定义端口、容器名、环境变量或由飞牛编辑器单独管理的项目，请优先使用完整镜像在原项目上升级，详见 <a href="fnos-guide.html">飞牛指南</a>。</p>
 <p>解压更新包到同级的新目录。进入原有 docker-compose.yml 和 .env 所在的项目目录，使用有 Docker 权限且能读取 data 的 NAS 账号执行。要求 Docker Compose v2 支持 --wait 和 BuildKit。</p>
-<pre><code class="language-sh">sh ../wx2md-update-v1.7.0.p/update-fnos.sh --check
-sh ../wx2md-update-v1.7.0.p/update-fnos.sh
+<pre><code class="language-sh">sh ../wx2md-update-v1.8.1.p/update-fnos.sh --check
+sh ../wx2md-update-v1.8.1.p/update-fnos.sh
 </code></pre>
 <p>切换成功后通过 <a href="http://NAS%E5%86%85%E7%BD%91IPv4:17881/">http://NAS内网IPv4:17881/</a> 访问，使用 data/admin-setup.txt 内的一次性码完成首次设密。仅 SSH 模式继续沿用原隧道。</p>
 <p>检查步骤只构建本地增量层和核验组件，沿用旧镜像，不下载浏览器。正式执行会停止服务、备份配置和 data，再切换 Compose 并检查服务和浏览器，失败时切回原 Compose。归档挂载不变。手动回退可在原项目停止服务，将 .updates/时间/docker-compose.yml 复制回项目，执行 docker compose up -d --no-build --pull never。数据库仅增加字段，通常不需还原 data.tar。原镜像先保留。在线挂载版或更早的飞牛版本建议完整包换目录升级，参见 FNOS_GUIDE.md。</p>

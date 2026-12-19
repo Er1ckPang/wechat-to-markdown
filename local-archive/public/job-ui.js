@@ -164,14 +164,16 @@ export function renderJobs(jobs, { container, count, empty, nasMode = false, api
         instructions.onclick=()=>{
           const dialog=element('dialog','','record-dialog'), close=element('button','关闭','quiet');
           const command=element('input');command.readOnly=true;command.setAttribute('aria-label','电脑端验证指令');
-          command.value='node scripts/browser-assist.mjs manual '+job.id;
+          const loopback=location.hostname==='127.0.0.1';
+          command.value='node scripts/browser-assist.mjs manual '+job.id+(loopback?'':' '+location.origin);
           command.onclick=()=>command.select();
           const browserImport=element('a','导入本次记录的网页文件 →');
           browserImport.href=imported.href;
           dialog.append(element('h2','在电脑上验证原文'),
             element('p','在电脑上打开原文，按微信提示完成验证。滚动加载配图，保存 MHTML 或 SingleFile 网页，再导入这条记录。'),browserImport,
-            element('p','使用配套助手时，先建立到 NAS 管理套接字的 SSH 隧道，再在电脑测试版目录运行以下指令。'),command,
+            element('p',loopback?'保持管理隧道开启，在电脑桌面版的程序目录运行以下指令。':'在电脑桌面版的程序目录运行以下指令，核对地址并登录 wx2md。HTTP 仅限可信家庭内网或 VPN。'),command,
             element('p','核对标题后按回车检查。确认发送快照后，NAS 将处理原任务。请勿分享管理凭据。','note'),close);
+          const guide=element('a','查看登录和验证步骤 ↗');guide.href='/nas-browser-guide.html';guide.target='_blank';guide.rel='noopener';dialog.insertBefore(guide,close);
           dialog.onclose=()=>dialog.remove();close.onclick=()=>dialog.close();document.body.append(dialog);dialog.showModal();
         };
         actions.append(instructions);

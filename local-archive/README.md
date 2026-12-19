@@ -1,10 +1,10 @@
-# 在线文章本地保存 · wx2md Local v1.7.0.p
+# 在线文章本地保存 · wx2md Local v1.8.1.p
 
 ## 简介
 
 把网页文章存入自己控制的目录。Windows 和 macOS 可以在本机运行，飞牛 NAS 可通过 Docker 常驻。粘贴文章链接，或向自己的飞书机器人发送消息，服务会记录处理进度和每篇文章的实际结果。
 
-测试分支提供 [NAS 完整浏览器对照、远程人工验证和记录管理预览](NAS_BROWSER_TEST.md)。现有服务无需切换，预览使用独立示例库。
+查看 [远程人工验证与记录管理指南](NAS_BROWSER_GUIDE.md)。失败文章可通过电脑验证后回传原任务，也可关联同一链接的已有归档、手动处理或撤销处理。删除仅移除管理记录，保留文章文件。
 
 ## 支持的功能和网站
 
@@ -41,7 +41,7 @@
 
 ```sh
 sh prepare.sh
-docker load -i wx2md-local-1.7.0-p-slim-amd64.tar
+docker load -i wx2md-local-1.8.1-p-slim-amd64.tar
 docker compose up -d --no-build --pull never
 sh check.sh
 ```

@@ -106,7 +106,7 @@ def create_zip(out, app, image_tar=None, slim=False):
         root = Path(tmp) / name
         root.mkdir()
         for file in ("deploy/fnos/PLAYWRIGHT-LICENSE.txt", "deploy/fnos/seccomp.json",
-                     "public", "FNOS_GUIDE.md", "UPDATE_GUIDE.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "licenses"):
+                     "public", "FNOS_GUIDE.md", "NAS_BROWSER_GUIDE.md", "UPDATE_GUIDE.md", "LICENSE", "THIRD_PARTY_NOTICES.txt", "licenses"):
             copy(ROOT / file, root / file)
         for file in ("prepare.sh", "check.sh"):
             (root / file).write_text((DEPLOY / file).read_text(encoding="utf8"), encoding="utf8", newline="\n")

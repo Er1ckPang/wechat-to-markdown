@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>远程人工验证与记录管理 · wx2md Local</title><style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#243429;font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:940px;margin:auto;padding:35px 30px 70px}a{color:#276448}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;font-size:22px}code{background:#e8eee4;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}pre{background:#223a2b;color:#eaf2e8;border-radius:8px;padding:18px;overflow:auto}pre code{background:none;overflow-wrap:normal;padding:0}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #dce3d9;text-align:left;padding:10px}th{background:#e9eee5}li{margin:9px 0}nav{display:flex;gap:20px;border-bottom:1px solid #dce3d9;padding-bottom:15px}@media(max-width:600px){main{padding:24px 18px}h1{font-size:25px}table{font-size:13px}}
+</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17880/">打开本地工具</a></nav><h1>远程人工验证与记录管理 · v1.8.1.p</h1>
+<p>电脑端验证助手会打开独立的可见浏览器，由你正常完成微信验证。检查通过并确认发送后，助手把网页快照交给 NAS 的原任务，NAS 使用自己的保存格式生成归档。助手不会共享浏览器登录资料或向公网开放调试端口。网页快照本身可能含个人页面信息，发送前请核对正文。</p>
+<h2>选择处理方式</h2>
+<ul>
+<li>电脑已经归档过该文章时，从桌面版文章管理筛选这篇文章并导出 ZIP。在 NAS 导入 ZIP 后，对同链接的失败记录使用“处理记录 → 确认关联”。</li>
+<li>普通浏览器可以打开正文时，在 NAS 文章管理中点原任务的“从普通浏览器导入”，在电脑中另开原文，正常完成验证并滚动加载图片，保存 MHTML 或 SingleFile 网页。回到原导入页选择文件。单个网页上限为 64 MiB。</li>
+<li>希望减少手工传文件时，可按下方步骤使用桌面验证助手。此方式适用于需要人工确认或失败的公众号文章。它在电脑上重新打开同一链接，无法接管 NAS 中已结束的浏览器会话。</li>
+</ul>
+<h2>通过家庭内网或 VPN 回传</h2>
+<ol>
+<li>在可信电脑上安装 v1.8.1.p 桌面版和 Node.js 24。Windows 可使用 Edge 或 Chrome，Mac 按 Mac 指南准备浏览器。管理页使用 HTTP，仅限可信家庭网络或经加密的 VPN。切勿映射到公网。</li>
+<li>用 NAS 的内网 IPv4 地址打开文章管理，在对应微信记录中点“远程人工验证”，点击指令框并复制指令。打开终端进入桌面程序目录（包含 package.json 和 scripts），运行刚才复制的命令。以下是格式示例。</li>
+</ol>
+<pre><code class="language-sh">node scripts/browser-assist.mjs manual 原任务ID http://192.168.1.10:17881
+</code></pre>
+<ol start="3">
+<li>核对弹窗地址，在 3 分钟内使用 wx2md 管理密码登录。无需输入飞牛系统密码。助手会用另一独立窗口打开原文。</li>
+<li>按微信提示正常验证。确认正文正确并滚动到文末，等待所有配图加载。回到终端按回车检查。10 分钟内未完成时助手退出。验证页、错链、未加载的图片及超过 64 MiB 的快照不会上传。</li>
+<li>输入大写 <code>SEND</code> 确认，其他输入取消。结果以原任务最终状态为准。两分钟仍在处理时请刷新文章管理。历史飞书回执不会再次发送。结束后助手退出临时管理会话。</li>
+</ol>
+<h2>可选的 SSH 隧道</h2>
+<p>仅当飞牛允许 SSH 转发时使用。把下方路径、端口和账号换为自己的配置。隧道可直接管理此项目，请在使用完毕后关闭。</p>
+<pre><code class="language-sh">ssh -N -o ExitOnForwardFailure=yes -p 22 -L &quot;127.0.0.1:17881:/实际项目目录/data/admin.sock&quot; 账号@NAS地址
+</code></pre>
+<p>通过 <a href="http://127.0.0.1:17881/records.html">隧道中的文章管理</a> 复制指令，在另一个终端中运行。此模式省略地址，跳过登录步骤，后续操作相同。若提示转发被禁止，请使用上面的内网方式。</p>
+<pre><code class="language-sh">node scripts/browser-assist.mjs manual 原任务ID
+</code></pre>
+<h2>管理记录</h2>
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>处理记录 → 确认关联</td>
+<td>仅可关联同一文章标识且存在非空正文或长图的已归档记录。标记为“已完成 · 已关联”，点击可查看实际归档，不重复计入保存总数。导出关联记录时包含对应原归档，每份只导出一次。</td>
+</tr>
+<tr>
+<td>处理记录 → 手动已处理</td>
+<td>可填备注，保留原失败原因并关闭提醒。不产生归档文件，以后仍可重新提交这个链接。</td>
+</tr>
+<tr>
+<td>撤销处理</td>
+<td>恢复原状态和失败原因，不会自动重试。</td>
+</tr>
+<tr>
+<td>删除记录</td>
+<td>二次确认后移除管理记录，保留磁盘文件、日志和已生成的回执。无法从界面撤销删除。</td>
+</tr>
+</tbody></table>
+<p>正在排队、保存或正在等待生成飞书回执的记录暂时不能删除。删除或重新保存已被关联的原归档前，请先撤销关联。处理、删除与回传是三个独立操作，不会修改其他失败记录。</p>
+<h2>浏览器版本</h2>
+<p>飞牛默认使用 Chromium Headless Shell，浏览器按任务启动并释放。可选的完整浏览器对照脚本仅供源码环境测试。是否要求人工验证由网站决定。</p>
+</main></body></html>

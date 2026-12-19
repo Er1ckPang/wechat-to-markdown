@@ -106,7 +106,7 @@ def build_image(app, system, work):
     version = VERSION + "-slim"
     image = "wx2md-local:" + version
     archive = work / ("wx2md-local-" + version + "-amd64.tar")
-    created = "2026-12-17T00:00:00Z"
+    created = "2026-12-20T00:00:00Z"
     cfg = {
         "os": "linux",
         "architecture": "amd64",
@@ -265,6 +265,8 @@ def client_packages(app, work, out):
         *ROOT.glob("scripts/*.sh"),
     ]:
         name = file.relative_to(ROOT).as_posix()
+        if name == "scripts/preview-records.mjs":
+            continue
         transfer_file(file, desktop / name)
         if name.startswith("scripts/") or name in extra or file.name.endswith("_GUIDE.md"):
             transfer_file(file, payload / name)
@@ -283,7 +285,7 @@ def client_packages(app, work, out):
     }
     manifest = {
         "version": VERSION,
-        "from": ["1.4.0-p", "1.5.0-p", "1.5.1-p", "1.6.0-p", "1.6.1-p"],
+        "from": ["1.4.0-p", "1.5.0-p", "1.5.1-p", "1.6.0-p", "1.6.1-p", "1.7.0-p", "1.8.0-p"],
         "playwright": BROWSER,
         "files": files,
     }
