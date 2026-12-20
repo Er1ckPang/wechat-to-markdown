@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>微信文章补存助手 · wx2md</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f7f6;color:#173633;font:16px/1.72 "Microsoft YaHei",system-ui,sans-serif}
+main{max-width:780px;margin:7vh auto;padding:0 26px}header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+strong{color:#146d56;letter-spacing:.08em}h1{font-size:clamp(26px,4vw,34px);line-height:1.35;margin:22px 0 14px}
+p{color:#47605b;margin:10px 0 24px}button{border:1px solid #bccbc6;border-radius:8px;background:white;padding:9px 16px;color:inherit;font:inherit;cursor:pointer}
+button:hover{background:#e8f4ee}section{background:white;border:1px solid #d6e3dd;border-radius:16px;padding:22px 26px;margin:28px 0}
+h2{margin:0;font-size:17px}ol{list-style:none;margin:12px 0 0;padding:0;font-size:15px;font-variant-numeric:tabular-nums}
+li{color:#48615d;padding:12px 0;border-top:1px solid #e6ece9;white-space:pre-wrap}li:first-child{color:#0e704d;font-weight:600}
+footer{color:#56726c;font-size:14px}code{font-size:14px}em{font-style:normal;color:#157452;background:#dff4ea;padding:4px 10px;border-radius:20px;font-size:14px}
+</style></head>
+<body><main><header><strong>wx2md · 桌面助手</strong><button id="stop">停止并退出</button></header>
+<h1>为 NAS 补存微信文章</h1>
+<p>只检查本次启动后飞书发来的新文章。若 NAS 需要微信验证，电脑会尝试打开一次。能正常阅读时，助手会把完整网页传回 NAS 原记录。若仍需验证，请在文章管理中手动处理。</p>
+<header><code id="origin"></code><em>请保持此窗口开启</em></header>
+<section><h2>最近活动</h2><ol aria-live="polite"></ol></section>
+<footer>每 30 秒检查一次，8 小时后自动退出。保存结果以 NAS 文章管理为准，原飞书回执不更新。</footer>
+</main></body></html>
