@@ -18,6 +18,7 @@ import { validateBatch, concurrency, MAX_BATCH_SIZE } from './limits.mjs';
 import { receiveImport, removeImport } from './browser-import.mjs';
 import { FeishuReceipts } from './feishu-receipts.mjs';
 import { prepareNasSocket } from './nas.mjs';
+import { defaultNasSyncConfig, publicNasSyncConfig, validateNasSyncInput, encryptSecret, NasSyncer } from './nas-sync.mjs';
 import { archiveChoices, changeRecord } from './record-actions.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -30,25 +31,28 @@ const socketPath = nasMode ? await prepareNasSocket(root) : null;
 if (nasMode) process.umask(0o077);
 await mkdir(dataDir, { recursive: true });
 const defaults = { formats:formats(), archiveDir: path.join(root, 'archives'), screenshotScale: 3, browser: 'auto', showBrowser: false, concurrency: 'auto',
-  feishu: { enabled: false, appId: '', appSecret: '', allowedSenders: [], replyResults: true } };
+  feishu: { enabled: false, appId: '', appSecret: '', allowedSenders: [], replyResults: true },
+  nasSync: defaultNasSyncConfig() };
 let config;
-try { const raw = JSON.parse(await readFile(configFile, 'utf8')); config = { ...defaults, ...raw, feishu: { ...defaults.feishu, ...raw.feishu } }; }
+try { const raw = JSON.parse(await readFile(configFile, 'utf8')); config = { ...defaults, ...raw, feishu: { ...defaults.feishu, ...raw.feishu }, nasSync: { ...defaults.nasSync, ...raw.nasSync } }; }
 catch (error) { if (error.code !== 'ENOENT') throw new Error('本地设置文件损坏，请保留备份后修复 data/config.json。'); config = structuredClone(defaults); }
 if (nasMode) Object.assign(config, { archiveDir: defaults.archiveDir, browser: 'chromium', showBrowser: false, nasMode });
 else delete config.nasMode;
 const store = new Store(path.join(dataDir, 'jobs.sqlite'));
 const port = Number(process.env.WX2MD_PORT || (nasMode ? 17881 : 17880));
-const lanEnabled = nasMode && process.env.WX2MD_LAN === '1';
+const lanEnabled = process.env.WX2MD_LAN === '1';
+const lanPort = Number(process.env.WX2MD_LAN_PORT || (nasMode ? port : 17881));
 const origin = `http://127.0.0.1:${port}`;
 const receipts = new FeishuReceipts(store, () => config, {recordsUrl: nasMode ? '' : origin+'/records.html'});
-const worker = new Worker(store, () => config, {onSettled:()=>receipts.kick()});
+const nasSyncer = new NasSyncer({ dataDir, getConfig: () => config });
+const worker = new Worker(store, () => config, {onSettled:()=>{receipts.kick(); if (!nasMode) nasSyncer.kick();}});
 const receiver = new FeishuReceiver(store, () => worker.kick(), () => config, {onQueued:()=>receipts.kick()});
 function feishuStatus() { return {...receiver.status(),receipts:receipts.status()}; }
 const token = randomBytes(32).toString('hex');
 await writeFile(path.join(dataDir, 'api-token.txt'), token, { mode: 0o600 });
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.avif': 'image/avif', '.bmp': 'image/bmp' };
 function json(res, status, value) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(value)); }
-function publicConfig() { const value = structuredClone(config); value.feishu.hasSecret = !!value.feishu.appSecret; delete value.feishu.appSecret; return value; }
+function publicConfig() { const value = structuredClone(config); value.feishu.hasSecret = !!value.feishu.appSecret; delete value.feishu.appSecret; value.nasSync = publicNasSyncConfig(config.nasSync); return value; }
 function authorized(req, secret) {
   const supplied = String(req.headers['x-wx2md-token'] || String(req.headers.authorization || '').replace(/^Bearer /, ''));
   return Buffer.byteLength(supplied) === secret.length && timingSafeEqual(Buffer.from(supplied), Buffer.from(secret));
@@ -84,12 +88,12 @@ async function handle(req, res, lanToken) {
     const url = new URL(req.url, origin);
     const pathname = url.pathname;
     if (req.method === 'GET' && pathname === '/health') return json(res, 200, { app: 'wx2md-local', version, root, ...(nasMode ? { nasMode } : {}) });
-    if (req.method === 'GET' && pathname === '/api/session') return json(res, 200, { token:lanToken || token, lan:!!lanToken });
+    if (req.method === 'GET' && pathname === '/api/session') return json(res, 200, { token:lanToken || token, lan:!!lanToken, nasMode });
     if (pathname.startsWith('/api/') && !authorized(req,lanToken || token)) return json(res, 403, { error: '页面连接已过期，请刷新。' });
     if (req.method==='GET' && pathname.startsWith('/download/')) return await tools.download(pathname.slice(10),res);
     if (repairing && req.method==='POST' && (pathname.startsWith('/api/tools/') || pathname==='/api/stop' || pathname.startsWith('/api/jobs/'+repairing+'/'))) return json(res,409,{error:'正在修复归档，请稍后再试。'});
     if (pathname.startsWith('/api/tools/')) return await tools.handle(req,res,url,config);
-    if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, lan:!!lanToken, mainRssMiB: Math.round(process.memoryUsage.rss()/1048576), config: publicConfig(), feishu: feishuStatus(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
+    if (req.method === 'GET' && pathname === '/api/status') return json(res, 200, { version, root, nasMode, lan:!!lanToken, mainRssMiB: Math.round(process.memoryUsage.rss()/1048576), config: publicConfig(), feishu: feishuStatus(), nasSync: nasSyncer.status(), jobs: store.active(), stats: store.stats(), worker: worker.status(), maxBatchSize: MAX_BATCH_SIZE, busy: worker.busy, archiveDir: config.archiveDir });
     if (req.method === 'GET' && pathname === '/api/jobs') return json(res, 200, store.records(Object.fromEntries(url.searchParams)));
     const recordAction = /^\/api\/jobs\/([a-f0-9-]+)\/(matches|link|handle|reopen|delete)$/.exec(pathname);
     if (recordAction) {
@@ -146,6 +150,12 @@ async function handle(req, res, lanToken) {
         next.feishu.allowedSenders = String(input.feishu.allowedSenders || '').split(/[\s,，]+/).filter(Boolean);
         if (next.feishu.enabled && (!next.feishu.appId || !next.feishu.appSecret)) throw new Error('启用飞书前请填写 App ID 和 App Secret。');
       }
+      if (!nasMode && input.nasSync) {
+        next.nasSync = validateNasSyncInput(input.nasSync, config.nasSync);
+        delete next.nasSync.password;
+        if (input.nasSync.clearPassword) next.nasSync.passwordEnc = '';
+        else if (input.nasSync.password) next.nasSync.passwordEnc = await encryptSecret(dataDir, String(input.nasSync.password));
+      }
       await mkdir(next.archiveDir, { recursive: true });
       await writeFile(configFile + '.tmp', JSON.stringify(next, null, 2), { mode: 0o600 });
       await rename(configFile + '.tmp', configFile);
@@ -153,7 +163,20 @@ async function handle(req, res, lanToken) {
       config = next;
       worker.kick();
       if (feishuChanged) {receiver.start();receipts.retry();}
-      return json(res, 200, { config: publicConfig(), feishu: feishuStatus() });
+      return json(res, 200, { config: publicConfig(), feishu: feishuStatus(), nasSync: nasSyncer.status() });
+    }
+    if (req.method === 'POST' && pathname === '/api/nas-sync/test') {
+      if (nasMode) return json(res, 409, { error: 'NAS 模式无需向自身同步。' });
+      const input = await body(req);
+      const candidate = validateNasSyncInput({ ...input, enabled: false }, config.nasSync);
+      if (input.clearPassword) candidate.passwordEnc = '';
+      else if (input.password) candidate.password = String(input.password);
+      return json(res, 200, await nasSyncer.testConnection(candidate));
+    }
+    if (req.method === 'POST' && pathname === '/api/nas-sync/run') {
+      if (nasMode) return json(res, 409, { error: 'NAS 模式无需向自身同步。' });
+      const result = await nasSyncer.syncNow();
+      return json(res, result.ok === false ? 400 : 200, { ...result, nasSync: nasSyncer.status() });
     }
     if (req.method === 'POST' && pathname === '/api/feishu/reconnect') { receiver.start();receipts.retry();return json(res, 200, feishuStatus()); }
     if (req.method === 'POST' && pathname === '/api/feishu/receipts/retry') {receipts.retry();return json(res,200,receipts.status());}
@@ -171,6 +194,7 @@ async function handle(req, res, lanToken) {
           const result = nasMode
             ? await runCapture('repair',{id:job.id,...options},()=>{},fn=>worker.captureSlot.run(fn))
             : await (await import('./repair.mjs')).repairArchive(store,job.id,options);
+          if (!nasMode) nasSyncer.kick();
           return json(res,200,result);
         } finally { repairing = ''; }
       }
@@ -209,7 +233,7 @@ async function handle(req, res, lanToken) {
       if (!namedOutput && !localImage && !(legacyOutput && /^(?:article\.md|markdown\.html|original(?:-singlefile)?\.html|images\.html|screenshots\.html|original(?:-\d{3})?\.png|metadata\.json|images\/\d+\.(?:png|jpg|webp|gif|svg|avif|bmp))$/.test(relative))) return json(res, 404, { error: '文件不存在。' });
       return await serveFile(res, path.join(job.output_dir, relative), true);
     }
-    if (req.method === 'GET' && ['/', '/session.js', '/formats.js','/tools.js','/screenshots.html','/transfer.html','/update-guide.html','/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html', '/fnos-guide.html','/nas-browser-guide.html'].includes(pathname)) {
+    if (req.method === 'GET' && ['/', '/session.js', '/formats.js','/tools.js','/screenshots.html','/transfer.html','/update-guide.html','/app.js', '/records.html', '/records.js', '/job-ui.js', '/style.css', '/guide.html', '/mac-guide.html', '/mac-nas-guide.html', '/sites-guide.html', '/singlefile-guide.html', '/feishu-receipts-guide.html', '/fnos-guide.html','/nas-browser-guide.html'].includes(pathname)) {
       return await serveFile(res, path.join(root, 'public', pathname === '/' ? 'index.html' : pathname.slice(1)));
     }
     return json(res, 404, { error: '地址不存在。' });
@@ -220,7 +244,7 @@ async function handle(req, res, lanToken) {
 }
 const server = http.createServer(handle);
 const lanServer = lanEnabled ? http.createServer({headersTimeout:15000,connectionsCheckingInterval:5000},
-  await createLanAccess({dataDir,port,handle,servePublic:(res,file)=>serveFile(res,path.join(root,'public',file))})) : null;
+  await createLanAccess({dataDir,port:lanPort,handle,servePublic:(res,file)=>serveFile(res,path.join(root,'public',file))})) : null;
 if (lanServer) {
   lanServer.requestTimeout=2*60*60*1000;
   lanServer.maxConnections=64;
@@ -244,10 +268,16 @@ function started() {
 }
 if (socketPath) server.listen(socketPath, () => {
   if (!lanServer) return started();
-  lanServer.listen(port, '0.0.0.0', () => {
-    console.log('局域网管理已启用，端口 '+port+'。首次设置码见 data/admin-setup.txt。请勿开放到公网。');
+  lanServer.listen(lanPort, '0.0.0.0', () => {
+    console.log('局域网管理已启用，端口 '+lanPort+'。首次设置码见 data/admin-setup.txt。请勿开放到公网。');
     started();
   });
 });
-else server.listen(port, '127.0.0.1', started);
+else server.listen(port, '127.0.0.1', () => {
+  if (!lanServer) return started();
+  lanServer.listen(lanPort, '0.0.0.0', () => {
+    console.log('局域网管理已启用，端口 '+lanPort+'。首次设置码见 data/admin-setup.txt。请勿开放到公网。');
+    started();
+  });
+});
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);

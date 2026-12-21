@@ -2,7 +2,7 @@ name: wx2md-nas
 services:
   wx2md:
     container_name: wx2md-nas
-    image: wx2md-local:1.8.1-p
+    image: wx2md-local:1.8.2-p
     pull_policy: never
     environment:
       WX2MD_LAN: "1"

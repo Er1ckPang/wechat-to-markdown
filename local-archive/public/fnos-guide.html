@@ -1,18 +1,18 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>飞牛 NAS 部署指南 · wx2md Local</title><style>
 :root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#243429;font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:940px;margin:auto;padding:35px 30px 70px}a{color:#276448}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;font-size:22px}code{background:#e8eee4;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}pre{background:#223a2b;color:#eaf2e8;border-radius:8px;padding:18px;overflow:auto}pre code{background:none;overflow-wrap:normal;padding:0}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #dce3d9;text-align:left;padding:10px}th{background:#e9eee5}li{margin:9px 0}nav{display:flex;gap:20px;border-bottom:1px solid #dce3d9;padding-bottom:15px}@media(max-width:600px){main{padding:24px 18px}h1{font-size:25px}table{font-size:13px}}
-</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17881/">打开本地工具</a></nav><h1>飞牛 fnOS 部署指南 · v1.8.1.p</h1>
+</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17881/">打开本地工具</a></nav><h1>飞牛 fnOS 部署指南 · v1.8.2.p</h1>
 <p>用飞书单聊机器人发送文章链接。NAS 接收入队，保存结束后回复实际结果。配置完成后电脑可以关机，NAS、Docker、网络和飞书应用需保持可用。飞书通过<a href="https://open.feishu.cn/document/ukTMukTMukTM/uYDNxYjL2QTM24iN0EjN/event-subscription-configure-">出站长连接</a>收消息，无需公网 IP、域名或入站端口。</p>
 <p>标准模式默认生成 Markdown、images 原图、内嵌 HTML 和元信息。长图按需开启或在“生成长图”页面转换。Windows 与 Mac 的旧库请通过“导入导出”传到 NAS。详见 <a href="update-guide.html">迁移和增量升级</a>。</p>
 <h2>从 v1.7.0.p 或 v1.6.1.p 原地升级（飞牛界面）</h2>
 <p>已有 v1.7.0.p 默认部署请先加载本版 TAR，再在原项目中只替换镜像标签，保留原部署目录、管理密码、.env、原端口和挂载。使用 SSH 入口时保留对应配置。不要启动第二个项目。远程人工验证请通过 <a href="nas-browser-guide.html">验证与记录管理</a> 查看具体命令。</p>
 <ol>
-<li>下载并解压 Slim ZIP 到临时目录。在飞牛 Docker 的本地镜像中导入包里的 TAR。旧镜像先保留。确认新镜像标签是 wx2md-local:1.8.1-p-slim，且没有其他容器占用 wx2md-nas 或 17881。</li>
+<li>下载并解压 Slim ZIP 到临时目录。在飞牛 Docker 的本地镜像中导入包里的 TAR。旧镜像先保留。确认新镜像标签是 wx2md-local:1.8.2-p-slim，且没有其他容器占用 wx2md-nas 或 17881。</li>
 <li>等任务完成，暂停向机器人发消息。停止原项目，备份原 YAML、.env、deploy/fnos、data、archives 和 logs。备份跳过 admin.sock。若仍提示无法停止或未收到退出事件，先核对旧容器状态，避免强删、重复创建或同时访问同一个数据库。</li>
 <li>在原项目的 deploy/fnos/ 下放入本包的 seccomp.json，保留旧文件的备份。新版已合入此前给出的兼容规则。若原项目正在用 seccomp-fnos-compat.json，可继续沿用同一文件。不要改为特权模式。</li>
 <li>在 Docker → Compose 编辑<strong>原项目</strong>，保留原项目路径、user、.env、三个目录挂载与安全设置。将服务 wx2md 的 image 改为下方标签，增加 container_name、environment 和 ports。下方仅是服务内的片段，其他配置继续保留。如已有 environment，请合并键。也可将新版完整 docker-compose.yml 与原配置对照后使用。</li>
 </ol>
 <pre><code class="language-yaml">    container_name: wx2md-nas
-    image: wx2md-local:1.8.1-p-slim
+    image: wx2md-local:1.8.2-p-slim
     pull_policy: never
     environment:
       WX2MD_LAN: &quot;1&quot;
@@ -34,7 +34,7 @@
 </thead>
 <tbody><tr>
 <td><code>-slim-amd64.zip</code></td>
-<td>Intel / AMD，建议选此包。含可导入的完整应用镜像 <code>wx2md-local-1.8.1-p-slim-amd64.tar</code>。</td>
+<td>Intel / AMD，建议选此包。含可导入的完整应用镜像 <code>wx2md-local-1.8.2-p-slim-amd64.tar</code>。</td>
 <td>不需要联网下载镜像、浏览器或 npm 包。</td>
 </tr>
 <tr>
@@ -43,7 +43,7 @@
 <td>只需拉取微软官方 Playwright 镜像，应用和生产依赖随包提供。</td>
 </tr>
 </tbody></table>
-<p>两个包选一个，解压后分目录放置。工具镜像仅在本地交付，<code>wx2md-local:1.8.1-p-slim</code> 是导入后的本地标签。在线版的镜像列表显示 <code>mcr.microsoft.com/playwright</code>，应用由同目录的 <code>app/</code> 只读挂载。两种方式运行时都需要访问飞书和文章网站。</p>
+<p>两个包选一个，解压后分目录放置。工具镜像仅在本地交付，<code>wx2md-local:1.8.2-p-slim</code> 是导入后的本地标签。在线版的镜像列表显示 <code>mcr.microsoft.com/playwright</code>，应用由同目录的 <code>app/</code> 只读挂载。两种方式运行时都需要访问飞书和文章网站。</p>
 <p><strong>为什么以前会停在 Chrome 下载？</strong> 旧版构建通过 Playwright 安装 Linux 组件以及 Chromium 浏览器。单看安装提示无法确定是软件源还是浏览器下载站点慢。完整归档需要浏览器执行脚本、加载图片、生成和检查 HTML、渲染两种长图。新版直接使用与 Playwright 1.63.0 配套的浏览器，启动时不用安装。NAS 桌面或其他容器的 Chrome 不在本容器内，当前工具也未接入远程调试服务。无需挂载宿主机 Chrome、开放调试端口或关闭沙箱。<a href="https://playwright.dev/docs/docker">Playwright 镜像说明</a></p>
 <h2>2. 导入和启动</h2>
 <h3>准备目录</h3>
@@ -53,17 +53,17 @@
 <li>旧版若已产生数据，仅在迁到新目录时，将停止并备份后的三个目录和 <code>.env</code> <strong>复制到新目录中</strong>，保留所有者和权限。只构建过、没有配置或文章时可直接使用新目录。请不要从 Windows/Mac 复制任务库。</li>
 <li>用日常的 NAS 管理员账号登录，进入包含 <code>docker-compose.yml</code> 的目录。以下以离线包为例，在线包将 <code>slim-amd64</code> 换为 <code>online</code>。运行准备脚本时使用普通账号，脚本会沿用已有的匹配配置，打印管理隧道命令。</li>
 </ol>
-<pre><code class="language-sh">cd /vol1/docker/wx2md-fnos-v1.8.1.p-slim-amd64
+<pre><code class="language-sh">cd /vol1/docker/wx2md-fnos-v1.8.2.p-slim-amd64
 sh prepare.sh
 docker compose config --quiet
 </code></pre>
 <p>若提示无权连接 Docker，只给 <code>docker</code> 命令或 <code>sh check.sh</code> 加 <code>sudo</code>。目录和 <code>.env</code> 必须对应非 root 的 NAS 账号。若已有匹配的 <code>.env</code> 和三个可写目录，可以直接进入下一步。<a href="https://help.fnnas.com/articles/v1/contact/user-role">飞牛账号权限</a></p>
 <h3>准备镜像</h3>
 <ul>
-<li><strong>离线包</strong>。在 Docker 的镜像页面，若有“导入”或“本地导入”，选择解压出的 <code>.tar</code>。也可以在 NAS 终端执行下面两行，确认镜像列表出现 <code>wx2md-local:1.8.1-p-slim</code> 和 <code>linux/amd64</code>。请选择“加载镜像”（load），不要用 <code>docker import</code> 导入文件系统或直接导入 ZIP。<a href="https://docs.docker.com/reference/cli/docker/image/load/">Docker 加载镜像说明</a></li>
+<li><strong>离线包</strong>。在 Docker 的镜像页面，若有“导入”或“本地导入”，选择解压出的 <code>.tar</code>。也可以在 NAS 终端执行下面两行，确认镜像列表出现 <code>wx2md-local:1.8.2-p-slim</code> 和 <code>linux/amd64</code>。请选择“加载镜像”（load），不要用 <code>docker import</code> 导入文件系统或直接导入 ZIP。<a href="https://docs.docker.com/reference/cli/docker/image/load/">Docker 加载镜像说明</a></li>
 </ul>
-<pre><code class="language-sh">docker load -i wx2md-local-1.8.1-p-slim-amd64.tar
-docker image inspect wx2md-local:1.8.1-p-slim --format &#39;{{.Os}}/{{.Architecture}}&#39;
+<pre><code class="language-sh">docker load -i wx2md-local-1.8.2-p-slim-amd64.tar
+docker image inspect wx2md-local:1.8.2-p-slim --format &#39;{{.Os}}/{{.Architecture}}&#39;
 </code></pre>
 <ul>
 <li><strong>在线包</strong>。保持 <code>app/</code> 和 <code>deploy/</code> 与 Compose 在一起，创建项目时会自动拉取。也可提前在此目录执行 <code>docker compose pull</code>。若微软镜像仓库下载困难，改用离线包。离线包的 Compose 已禁用拉取。</li>
@@ -92,7 +92,7 @@ docker compose logs --tail=60 wx2md
 <h3>可选方式 · SSH 隧道</h3>
 <p>两种模式均保留本机 Unix 套接字。SSH 入口依靠部署账号权限，直接进入管理页，请妥善保护账号和 data。只要 SSH 时，在部署前选择包里的 compose-ssh.yml 作为唯一配置，或移除端口段并将 WX2MD_LAN 改成 &quot;0&quot;。命令行用户可先备份再把该文件复制为 docker-compose.yml，避免后续检查默认读到另一份配置。</p>
 <p>用上面 <code>pwd -P</code> 输出的实际目录替换示例路径。在自己的电脑上<strong>另开</strong>一个 PowerShell 或终端窗口执行，保留这个窗口。</p>
-<pre><code class="language-sh">ssh -N -o ExitOnForwardFailure=yes -L &quot;127.0.0.1:17881:/vol1/docker/wx2md-fnos-v1.8.1.p-slim-amd64/data/admin.sock&quot; nasadmin@192.168.1.10
+<pre><code class="language-sh">ssh -N -o ExitOnForwardFailure=yes -L &quot;127.0.0.1:17881:/vol1/docker/wx2md-fnos-v1.8.2.p-slim-amd64/data/admin.sock&quot; nasadmin@192.168.1.10
 </code></pre>
 <p>然后在同一电脑浏览器打开 <a href="http://127.0.0.1:17881/">NAS 管理页</a> 或 <a href="http://127.0.0.1:17881/records.html">保存记录</a>。SSH 以登录账号访问 <code>data/admin.sock</code>，这也是管理权限的边界。关闭隧道只关闭网页访问，后台和飞书连接继续工作。仅 SSH 模式不发布管理端口。<a href="https://man.openbsd.org/ssh#L">OpenSSH 套接字转发</a></p>
 <p>如果电脑的 <code>17881</code> 已被占用，需要同步修改 Compose 容器环境变量 <code>WX2MD_PORT</code>（例如 <code>17882</code>）、隧道监听端口和浏览器地址。若同时启用局域网入口，需同步修改映射的内外端口。桌面版默认使用 <code>17880</code>。</p>
@@ -149,7 +149,7 @@ docker compose logs --tail=60 wx2md
 </tr>
 <tr>
 <td>局域网页面打不开</td>
-<td>确认是 1.8.1-p-slim 新镜像，环境变量 WX2MD_LAN=1，飞牛显示 17881 端口。用同一网络的手机或电脑直接访问 NAS 内网 IPv4，检查访客 Wi-Fi 隔离与防火墙。</td>
+<td>确认是 1.8.2-p-slim 新镜像，环境变量 WX2MD_LAN=1，飞牛显示 17881 端口。用同一网络的手机或电脑直接访问 NAS 内网 IPv4，检查访客 Wi-Fi 隔离与防火墙。</td>
 </tr>
 <tr>
 <td>SSH 页面打不开</td>

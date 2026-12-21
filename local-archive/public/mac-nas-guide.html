@@ -1,0 +1,66 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>macOS 常驻与 NAS 双备份指南 · wx2md Local</title><style>
+:root{color-scheme:light}*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#243429;font:15px/1.85 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}main{max-width:940px;margin:auto;padding:35px 30px 70px}a{color:#276448}h1{font-size:30px;line-height:1.4}h2{margin-top:35px;font-size:22px}code{background:#e8eee4;border-radius:4px;padding:2px 5px;overflow-wrap:anywhere}pre{background:#223a2b;color:#eaf2e8;border-radius:8px;padding:18px;overflow:auto}pre code{background:none;overflow-wrap:normal;padding:0}table{width:100%;border-collapse:collapse;background:#fff}td,th{border:1px solid #dce3d9;text-align:left;padding:10px}th{background:#e9eee5}li{margin:9px 0}nav{display:flex;gap:20px;border-bottom:1px solid #dce3d9;padding-bottom:15px}@media(max-width:600px){main{padding:24px 18px}h1{font-size:25px}table{font-size:13px}}
+</style><style>a{overflow-wrap:anywhere}table{table-layout:fixed;overflow-wrap:anywhere}nav{flex-wrap:wrap}@media(max-width:600px){td,th{padding:8px 6px}}</style></head><body><main><nav><a href="guide.html">完整使用指南</a><a href="mac-guide.html">Mac 安装</a><a href="sites-guide.html">支持的网站</a><a href="feishu-receipts-guide.html">飞书结果回执</a><a href="http://127.0.0.1:17880/">打开本地工具</a></nav><h1>macOS 常驻归档、局域网管理与飞牛 NAS 双备份指南 · v1.8.2.p</h1>
+<p>适用场景：希望在手机向飞书发送公众号等文章链接后，由家庭局域网内常开的 macOS 桌面环境完成稳定采集（使用真实桌面 Chrome/Edge），同时自动增量同步到飞牛 OS 等 NAS 的指定目录实现<strong>双机文件备份</strong>，并支持通过局域网浏览器直接管理保存格式与记录。</p>
+<h2>1. 环境准备</h2>
+<ul>
+<li><strong>系统与 Node.js</strong>：支持 <strong>macOS 12 Monterey 及以上</strong>（Intel x64 / Apple Silicon）。<ul>
+<li>macOS 14+ 推荐安装 <strong>Node.js 24 LTS</strong>；</li>
+<li>macOS 12 / 13 推荐安装 <strong>Node.js 22 LTS（&gt;= 22.13.0）</strong> 并配合系统已安装的 <strong>Google Chrome</strong> 或 <strong>Microsoft Edge</strong>。</li>
+</ul>
+</li>
+<li><strong>网络</strong>：macOS 与 NAS 需连入同一个主路由器局域网（避免访客 Wi-Fi 或 AP 隔离）。</li>
+<li><strong>避免飞书冲突</strong>：同一个飞书机器人应用只能由一台设备保持长连接；切换到 macOS 收件前，请先在飞牛 NAS 的 <code>wx2md</code> 设置中关闭飞书接收。</li>
+<li><strong>防休眠</strong>：在 macOS「系统设置 → 节能 / 电池」中关闭自动进入睡眠。</li>
+</ul>
+<h2>2. 配置免密 SSH 到飞牛 NAS（用于自动同步）</h2>
+<p>在 macOS 终端生成专用密钥并写入飞牛 NAS 账号的 <code>authorized_keys</code>，然后在 <code>~/.ssh/config</code> 添加主机别名（以下 IP、账号与目录替换为自己的配置）：</p>
+<pre><code class="language-sh">ssh-keygen -t ed25519 -N &quot;&quot; -f ~/.ssh/id_ed25519_fnos
+</code></pre>
+<pre><code class="language-sshconfig">Host fnos-sync
+  HostName 192.168.0.103
+  User your_nas_user
+  IdentityFile ~/.ssh/id_ed25519_fnos
+  IdentitiesOnly yes
+  BatchMode yes
+  ConnectTimeout 10
+</code></pre>
+<p>确认免密登录可用：</p>
+<pre><code class="language-sh">ssh fnos-sync &#39;ls -ld /vol2/1000/Articles&#39;
+</code></pre>
+<h2>3. 在网页设置中配置自动同步到飞牛 OS（推荐）</h2>
+<p>打开 <code>wx2md</code> 管理页（本机 <code>http://127.0.0.1:17880/</code> 或局域网 <code>http://&lt;Mac内网IP&gt;:17881/</code>），进入 <strong>保存设置 → 自动同步到飞牛 OS / NAS（双备份）</strong>：</p>
+<ol>
+<li>勾选「保存完成后自动同步到飞牛 OS / NAS」；</li>
+<li>填写飞牛 OS 的内网 IP（如 <code>192.168.0.103</code>）、SSH 端口（默认 <code>22</code>）、登录用户名和飞牛保存路径（如 <code>/vol2/1000/Articles</code>）；</li>
+<li><strong>隐私保护说明</strong>：若未配置 SSH 免密密钥，可填写登录密码——密码会使用本机独立密钥文件（<code>data/nas-sync.key</code>，权限 <code>600</code>）进行 AES-256-GCM 加密后写入 <code>data/config.json</code>，页面、API 接口、命令行参数与日志中均不显示明文；已配免密密钥时密码留空即可；</li>
+<li>点击「测试飞牛连接」确认目标目录可写，点击「保存设置」。之后每篇文章会<strong>先在 macOS 本地保存完成，再自动增量同步到飞牛 OS</strong>，随时也可点「立即同步全部」。</li>
+</ol>
+<h2>4. 启用开机常驻与局域网密码管理</h2>
+<p>在 macOS 的 <code>wx2md</code> 程序目录中运行：</p>
+<pre><code class="language-sh">bash deploy/macos/install-launchd.sh \
+  --browser chrome \
+  --lan-port 17881
+</code></pre>
+<p>若希望同时保留独立的后台定时兜底同步任务，可附加 <code>--nas-target &quot;fnos-sync:/vol2/1000/Articles&quot;</code>。脚本会创建并启动 <code>launchd</code> 服务：</p>
+<ol>
+<li><code>com.wx2md.server</code>：开机自动启动并在异常退出时自动拉起。<ul>
+<li>本机访问：<code>http://127.0.0.1:17880/</code></li>
+<li>局域网访问：<code>http://&lt;Mac内网IP&gt;:17881/</code>（内置 <code>WX2MD_LAN=1</code> 独立密码校验，首次设置码位于 <code>data/admin-setup.txt</code>，仅允许私有局域网 IPv4 访问，<strong>切勿映射到公网</strong>）。</li>
+</ul>
+</li>
+<li><code>com.wx2md.sync-nas</code>（可选）：监听 <code>archives/</code> 变更并每 30 秒兜底增量 <code>rsync</code> 到 NAS 目标目录，<strong>不使用 <code>--delete</code></strong>，保护两端历史归档。</li>
+</ol>
+<h2>5. 拉取 NAS 已有历史文章实现双备份（可选）</h2>
+<p>如果飞牛 NAS 目标目录中已有历史归档，执行一次拉取即可完成双机文件对齐（<code>--ignore-existing</code> 不会覆盖 Mac 上已有的新文件）：</p>
+<pre><code class="language-sh">WX2MD_NAS_TARGET=&quot;fnos-sync:/vol2/1000/Articles&quot; bash deploy/macos/sync-to-nas.sh --pull
+</code></pre>
+<h2>5. 管理与卸载</h2>
+<ul>
+<li><strong>修改保存格式与查看记录</strong>：在手机或电脑浏览器打开 <code>http://&lt;Mac内网IP&gt;:17881/</code> 登录后直接管理，修改保存格式即时生效。</li>
+<li><strong>查看日志</strong>：<code>logs/server.out.log</code>、<code>logs/server.err.log</code>、<code>logs/nas-sync.log</code>。</li>
+<li><strong>移除常驻服务</strong>：</li>
+</ul>
+<pre><code class="language-sh">bash deploy/macos/uninstall-launchd.sh
+</code></pre>
+</main></body></html>

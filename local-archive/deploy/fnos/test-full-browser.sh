@@ -24,7 +24,7 @@ docker_local() {
   if [ -w /var/run/docker.sock ]; then docker --host unix:///var/run/docker.sock "$@"
   else sudo docker --host unix:///var/run/docker.sock "$@"; fi
 }
-image=wx2md-local:1.8.1-p-slim
+image=wx2md-local:1.8.2-p-slim
 docker_local image inspect "$image" >/dev/null
 target=--smoke
 network=none

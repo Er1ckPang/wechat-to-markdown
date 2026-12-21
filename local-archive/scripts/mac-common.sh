@@ -17,7 +17,7 @@ task_node_usable() {
 }
 task_node="$(command -v node || true)"
 if [ -z "$task_node" ] || ! task_node_usable "$task_node"; then
-  for task_node_bin in /opt/homebrew/opt/node@24/bin /usr/local/opt/node@24/bin /opt/homebrew/bin /usr/local/bin; do
+  for task_node_bin in "$HOME/wx2md-runtime/node/bin" /opt/homebrew/opt/node@24/bin /usr/local/opt/node@24/bin /opt/homebrew/opt/node@22/bin /usr/local/opt/node@22/bin /opt/homebrew/bin /usr/local/bin; do
     if [ -x "$task_node_bin/node" ] && task_node_usable "$task_node_bin/node"; then
       export PATH="$task_node_bin:$PATH"
       task_node="$task_node_bin/node"

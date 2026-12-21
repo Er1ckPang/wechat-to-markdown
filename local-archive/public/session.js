@@ -6,9 +6,9 @@ export async function request(url, options) {
 export async function startSession() {
   const response=await request('/api/session');
   if (!response.ok) throw Error('页面连接失效，请重新登录。');
-  const {token,lan}=await response.json();
+  const {token,lan,nasMode}=await response.json();
   if (lan) {
-    document.querySelector('.brand small').textContent='wx2md NAS';
+    document.querySelector('.brand small').textContent=nasMode?'wx2md NAS':'wx2md 局域网';
     const area=document.querySelector('.header-actions');
     const exit=document.createElement('button');
     exit.className='quiet logout';

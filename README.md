@@ -1,4 +1,4 @@
-# 在线文章本地保存 · wx2md Local v1.8.1.p
+# 在线文章本地保存 · wx2md Local v1.8.2.p
 
 ## 简介
 
@@ -41,7 +41,7 @@
 
 ```sh
 sh prepare.sh
-docker load -i wx2md-local-1.8.1-p-slim-amd64.tar
+docker load -i wx2md-local-1.8.2-p-slim-amd64.tar
 docker compose up -d --no-build --pull never
 sh check.sh
 ```

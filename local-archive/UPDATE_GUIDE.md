@@ -1,4 +1,4 @@
-# 迁移、增量更新与回退 · v1.8.1.p
+# 迁移、增量更新与回退 · v1.8.2.p
 
 ## 选择适合的方式
 
@@ -17,7 +17,7 @@
 
 ## Windows / macOS 增量包
 
-解压 wx2md-update-v1.8.1.p.zip，在解压后的更新目录运行。以下路径换成自己的旧软件目录。先关闭旧版，仍在运行时脚本会拒绝更新。
+解压 wx2md-update-v1.8.2.p.zip，在解压后的更新目录运行。以下路径换成自己的旧软件目录。先关闭旧版，仍在运行时脚本会拒绝更新。
 
 ```powershell
 node apply.mjs "D:\工具\旧版\local-archive" --check
@@ -33,8 +33,8 @@ Mac 同样用 node，路径改成类似 /Users/me/wx2md/local-archive。脚本�
 解压更新包到同级的新目录。进入原有 docker-compose.yml 和 .env 所在的项目目录，使用有 Docker 权限且能读取 data 的 NAS 账号执行。要求 Docker Compose v2 支持 --wait 和 BuildKit。
 
 ```sh
-sh ../wx2md-update-v1.8.1.p/update-fnos.sh --check
-sh ../wx2md-update-v1.8.1.p/update-fnos.sh
+sh ../wx2md-update-v1.8.2.p/update-fnos.sh --check
+sh ../wx2md-update-v1.8.2.p/update-fnos.sh
 ```
 
 切换成功后通过 http://NAS内网IPv4:17881/ 访问，使用 data/admin-setup.txt 内的一次性码完成首次设密。仅 SSH 模式继续沿用原隧道。

@@ -1,8 +1,8 @@
 # Mac 环境安装与软件启动
 
-适用版本为 **v1.8.1.p**。
+适用版本为 **v1.8.2.p**。
 
-支持 Apple Silicon（M 系列）和 Intel 64 位 Mac。系统至少 macOS 14 Sonoma，使用 Node.js 22.13+，建议安装 **Node.js 24 LTS**。这是当前 Playwright 的系统要求与本工具 SQLite 的运行要求。[Playwright 官方要求](https://playwright.dev/docs/intro#system-requirements)、[Node.js 下载](https://nodejs.org/en/download)。
+支持 Apple Silicon（M 系列）和 Intel 64 位 Mac。支持 **macOS 12 Monterey 及以上**，使用 Node.js 22.13+（macOS 14+ 推荐 **Node.js 24 LTS**；macOS 12 / 13 推荐 **Node.js 22 LTS** 配合系统已安装的 Chrome/Edge）。如需常开 Mac 接飞书并自动双备份到飞牛 NAS，请同时参阅 [macOS 常驻与 NAS 双备份指南](MAC_NAS_GUIDE.md)。[Playwright 官方要求](https://playwright.dev/docs/intro#system-requirements)、[Node.js 下载](https://nodejs.org/en/download)。
 
 ## 1. 安装 Node.js
 

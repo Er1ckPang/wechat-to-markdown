@@ -14,8 +14,8 @@ try {
   const edit=setup || change;
   const action=setup?'setup':change?'change':'login';
   get('title').textContent=setup?'首次设置管理密码':change?'修改管理密码':'登录归档管理';
-  get('intro').textContent=setup?'在飞牛文件管理中打开项目目录下的 data/admin-setup.txt，复制设置码。请设置 12 至 128 位独立密码。':
-    change?'新密码至少 12 位。保存后，其他设备需要重新登录。':'输入为这台 NAS 设置的归档管理密码。';
+  get('intro').textContent=setup?'打开项目目录下的 data/admin-setup.txt，复制设置码。请设置 12 至 128 位独立密码。':
+    change?'新密码至少 12 位。保存后，其他设备需要重新登录。':'输入为这台设备设置的归档管理密码。';
   get('setup').hidden=!(fields.code.required=setup);
   get('current').hidden=!(fields.current.required=change);
   get('confirm').hidden=!(fields.confirm.required=edit);
@@ -44,7 +44,7 @@ try {
       form.reset();
       location.replace('/');
     } catch(e) {
-      error(e.message || '无法连接 NAS。');
+      error(e.message || '无法连接管理服务。');
       get('submit').disabled=false;
       get('submit').textContent=label;
     }

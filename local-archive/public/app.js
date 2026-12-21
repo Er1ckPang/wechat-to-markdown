@@ -42,10 +42,17 @@ async function refresh() {
     $('connection-detail').className = 'connection-detail' + (latest.feishu.error ? ' error' : '');
     $('connection-detail').textContent = latest.feishu.error || (latest.feishu.lastEvent ? `${new Date(latest.feishu.lastEvent.at).toLocaleTimeString('zh-CN')} · ${latest.feishu.lastEvent.result}${latest.feishu.lastEvent.senderId ? ' · 发送人 ' + latest.feishu.lastEvent.senderId : ''}` : '接通后，这里会显示最后一条消息的接收情况。');
     $('secret-note').textContent = latest.config.feishu.hasSecret ? '凭据已在本机保存；留空会保留当前 Secret。' : '';
+    const ns = latest.config.nasSync || {};
+    const nsState = latest.nasSync || {};
+    $('nas-sync-secret-note').textContent = ns.hasPassword ? '登录密码已加密保存在本机；留空会保留当前密码。' : '未保存密码（可使用已配置的 SSH 免密密钥）。';
+    const nsNames = { disabled: '自动同步未启用', idle: '已启用，等待新保存文章', syncing: '正在同步到飞牛 OS…', ok: '最近同步成功', error: '最近同步失败' };
+    $('nas-sync-detail').className = 'wide connection-detail' + (nsState.lastError ? ' error' : '');
+    $('nas-sync-detail').textContent = `${nsNames[nsState.state] || nsState.state || ''}${nsState.lastSyncedAt ? ' · ' + new Date(nsState.lastSyncedAt).toLocaleString('zh-CN') : ''}${nsState.lastError ? ' · ' + nsState.lastError : ''}`;
     if (!initialized) {
       if (latest.nasMode) {
         $('open-root').hidden = true;
         $('show-browser').closest('label').hidden = true;
+        $('nas-sync-section').hidden = true;
         $('stop').hidden = true;
         $('archive-dir').readOnly = true;
         $('nas-settings-note').hidden = false;
@@ -54,10 +61,18 @@ async function refresh() {
         $('storage-location').textContent='归档文件保存在 NAS。';
         $('feishu-note').textContent='NAS 联网运行即可接收。请勿同时在电脑端连接同一个机器人。';
         $('offline-note').textContent='关闭此网页不影响后台归档。飞牛停止运行期间无法接收新消息。';
+      } else if (latest.lan) {
+        document.querySelector('.hero .eyebrow').textContent='桌面端 · 局域网管理';
       }
       formats.set(latest.config.formats);
       $('archive-dir').value = latest.config.archiveDir; $('screenshot-scale').value = latest.config.screenshotScale || 3; $('show-browser').checked = latest.config.showBrowser;
       $('concurrency').value = latest.config.concurrency;
+      $('nas-sync-enabled').checked = !!ns.enabled;
+      $('nas-sync-host').value = ns.host || '';
+      $('nas-sync-port').value = ns.port || 22;
+      $('nas-sync-user').value = ns.username || '';
+      $('nas-sync-dir').value = ns.remoteDir || '';
+      $('nas-sync-password').placeholder = ns.hasPassword ? '密码已加密保存；留空保留原密码' : '已配 SSH 密钥可留空；输入后将加密保存';
       $('app-id').value = latest.config.feishu.appId; $('feishu-enabled').checked = latest.config.feishu.enabled; $('allowed-senders').value = latest.config.feishu.allowedSenders.join(', ');
       $('reply-results').checked = latest.config.feishu.replyResults !== false;
       initialized = true;
@@ -95,7 +110,38 @@ $('import-form').onsubmit = event => { event.preventDefault(); submit(event.subm
   const result = await response.json(); if (!response.ok) throw new Error(result.error || '导入失败');
   $('import-form').reset(); importJob = ''; $('import-note').textContent = ''; toast('已加入导入任务。生成进度在首页显示，结果在保存记录页查看。');
 }); };
-$('settings-form').onsubmit = event => { event.preventDefault(); submit(event.submitter, async () => { await api('/api/config', { formats:formats.get(), archiveDir: $('archive-dir').value, screenshotScale: Number($('screenshot-scale').value), concurrency: $('concurrency').value, showBrowser: $('show-browser').checked }); toast('保存设置已更新。'); }); };
+function nasSyncFormValue() {
+  return {
+    enabled: $('nas-sync-enabled').checked,
+    host: $('nas-sync-host').value,
+    port: Number($('nas-sync-port').value || 22),
+    username: $('nas-sync-user').value,
+    password: $('nas-sync-password').value,
+    clearPassword: $('nas-sync-clear-password').checked,
+    remoteDir: $('nas-sync-dir').value
+  };
+}
+$('settings-form').onsubmit = event => { event.preventDefault(); submit(event.submitter, async () => {
+  await api('/api/config', {
+    formats: formats.get(),
+    archiveDir: $('archive-dir').value,
+    screenshotScale: Number($('screenshot-scale').value),
+    concurrency: $('concurrency').value,
+    showBrowser: $('show-browser').checked,
+    ...(latest?.nasMode ? {} : { nasSync: nasSyncFormValue() })
+  });
+  $('nas-sync-password').value = '';
+  $('nas-sync-clear-password').checked = false;
+  toast('保存设置已更新。');
+}); };
+$('nas-sync-test').onclick = () => submit($('nas-sync-test'), async () => {
+  const result = await api('/api/nas-sync/test', nasSyncFormValue());
+  toast(result.message || '连接测试成功。');
+});
+$('nas-sync-now').onclick = () => submit($('nas-sync-now'), async () => {
+  const result = await api('/api/nas-sync/run', {});
+  toast(result.skipped ? '请先勾选并保存“启用自动同步”。' : result.queued ? '同步任务已排队。' : '已同步全部归档到飞牛 OS。');
+});
 $('feishu-form').onsubmit = event => { event.preventDefault(); submit(event.submitter, async () => {
     await api('/api/config', { feishu: { appId: $('app-id').value, appSecret: $('app-secret').value, allowedSenders: $('allowed-senders').value, enabled: $('feishu-enabled').checked, replyResults: $('reply-results').checked } });
   $('app-secret').value = ''; toast('飞书设置已保存，请查看连接状态。');

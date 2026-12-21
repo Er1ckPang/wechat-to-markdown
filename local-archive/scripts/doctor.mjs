@@ -10,15 +10,20 @@ export function runtimeSupported(version) {
   return major > 22 || (major === 22 && (minor > 13 || (minor === 13 && patch >= 0)));
 }
 
+export function macVersionSupported(version) {
+  return Number(String(version || '').split('.')[0]) >= 12;
+}
+
 export async function checkEnvironment({ browserOnly = false, root = fileURLToPath(new URL('../', import.meta.url)), output = console.log } = {}) {
   if (!runtimeSupported(process.versions.node)) throw new Error('需要 Node.js 22.13+，建议从 https://nodejs.org/en/download 安装 Node.js 24 LTS。');
   if (!browserOnly) {
     output(`Node.js ${process.versions.node} · ${process.platform} / ${process.arch}`);
     if (process.platform === 'darwin') {
       const version = execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim();
-      if (Number(version.split('.')[0]) < 14) throw new Error('此版本需要 macOS 14 Sonoma 或更新系统。');
+      const major = Number(version.split('.')[0]);
+      if (!macVersionSupported(version)) throw new Error('此版本需要 macOS 12 Monterey 或更新系统。');
       if (!['arm64', 'x64'].includes(process.arch)) throw new Error('仅支持 Apple Silicon 或 Intel 64 位 Mac。');
-      output(`macOS ${version}`);
+      output(major < 14 ? `macOS ${version}（建议配合 Node.js 22 LTS 与系统 Chrome/Edge 使用）` : `macOS ${version}`);
     }
     const { DatabaseSync } = await import('node:sqlite');
     const database = new DatabaseSync(':memory:');
